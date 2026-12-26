@@ -1,0 +1,37 @@
+{
+	"schemaVersion": 1,
+	"id": "pyromania",
+	"version": "${version}",
+	"name": "Pyromania",
+	"description": "Watch the World go up in Flames!",
+	"authors": [
+		"HourSlow"
+	],
+	"contact": {
+		"homepage": "https://fabricmc.net/",
+		"sources": "https://github.com/FabricMC/fabric-example-mod"
+	},
+	"license": "ARR",
+	"icon": "assets/pyromania/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"net.hour.pyromania.Pyromania"
+		],
+		"client": [
+			"net.hour.pyromania.PyromaniaClient"
+		],
+		"fabric-datagen": [
+			"net.hour.pyromania.PyromaniaDataGenerator"
+		]
+	},
+	"mixins": [
+		"pyromania.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.20.1",
+		"java": ">=17",
+		"fabric-api": "*"
+	}
+}
