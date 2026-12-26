@@ -8,8 +8,8 @@
 		"HourSlow"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"homepage": "",
+		"sources": "https://github.com/HourSlow/pyromania"
 	},
 	"license": "ARR",
 	"icon": "assets/pyromania/icon.png",
