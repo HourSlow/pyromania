@@ -220,7 +220,7 @@ public class DragonsFuryFireballEntity extends ProjectileEntity implements Flyin
 
 		spreadFire(world, centerPos);
 		OilManager.tryIgniteOilBlocksNear(world, hitPos, EXPLOSION_RADIUS, owner);
-		ScorchDecalNetworking.sendScorchDecal(world, centerPos, 2.4f, 160);
+		ScorchDecalNetworking.sendScorchDecal(world, centerPos, 2.4f, 200);
 
 		world.spawnParticles(ParticleTypes.EXPLOSION, hitPos.x, hitPos.y, hitPos.z, 1, 0.3, 0.3, 0.3, 0.0);
 		world.spawnParticles(ParticleTypes.FLAME, hitPos.x, hitPos.y, hitPos.z, 10, 0.55, 0.4, 0.55, 0.12);

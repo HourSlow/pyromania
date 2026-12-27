@@ -1,0 +1,38 @@
+{
+  "flamethrower_loop": {
+    "subtitle": "subtitles.pyromania.flamethrower_loop",
+    "sounds": [
+      {
+        "name": "pyromania:flamethrower_loop",
+        "stream": false
+      }
+    ]
+  },
+  "flamethrower_airblast_successful": {
+    "subtitle": "subtitles.pyromania.flamethrower_airblast_successful",
+    "sounds": [
+      "pyromania:flamethrower_airblast_successful"
+    ]
+  },
+  "flamethrower_airblast_unsuccessful": {
+    "subtitle": "subtitles.pyromania.flamethrower_airblast_unsuccessful",
+    "sounds": [
+      "pyromania:flamethrower_airblast_unsuccessful"
+    ]
+  },
+  "flask_glass_explode": {
+    "subtitle": "subtitles.pyromania.flask_glass_explode",
+    "sounds": [
+      "pyromania:flask_glass_explode"
+    ]
+  },
+  "nova_explosion": {
+    "subtitle": "subtitles.pyromania.nova_explosion",
+    "sounds": [
+      {
+        "name": "pyromania:nova_explosion",
+        "attenuation_distance": 24
+      }
+    ]
+  }
+}

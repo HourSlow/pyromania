@@ -42,9 +42,11 @@ import java.util.Map;
 public final class ScorchDecalRenderer {
 	private static final int MAX_DECALS_PER_EVENT = 56;
 	private static final int MAX_OIL_DECALS = 256;
-	private static final int MAX_BLAST_DECALS = 160;
+	private static final int MAX_BLAST_EVENTS = 32;
+	private static final int MAX_FIRE_EVENTS = 24;
 	private static final Map<DecalKey, ScorchDecal> ACTIVE_OIL_DECALS = new LinkedHashMap<>();
-	private static final Map<DecalKey, ScorchDecal> ACTIVE_BLAST_DECALS = new LinkedHashMap<>();
+	private static final List<BlastEvent> ACTIVE_BLAST_EVENTS = new ArrayList<>();
+	private static final List<BlastEvent> ACTIVE_FIRE_EVENTS = new ArrayList<>();
 
 	@Nullable
 	private static ShaderProgram scorchShader;
@@ -72,7 +74,8 @@ public final class ScorchDecalRenderer {
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			ACTIVE_OIL_DECALS.clear();
-			ACTIVE_BLAST_DECALS.clear();
+			ACTIVE_BLAST_EVENTS.clear();
+			ACTIVE_FIRE_EVENTS.clear();
 		});
 		WorldRenderEvents.AFTER_TRANSLUCENT.register(ScorchDecalRenderer::render);
 	}
@@ -132,14 +135,45 @@ public final class ScorchDecalRenderer {
 			float outerRadius,
 			int durationTicks
 	) {
+		Vec3d centerVec = Vec3d.ofCenter(center);
+		RegistryKey<World> worldKey = world.getRegistryKey();
+		long now = world.getTime();
+
+		boolean isSmallFireScorch = innerRadius <= 0.05f && outerRadius < 1.8f;
+
+		if (isSmallFireScorch) {
+			for (BlastEvent existing : ACTIVE_BLAST_EVENTS) {
+				if (!existing.worldKey.equals(worldKey)) {
+					continue;
+				}
+				if (existing.innerRadius > 0.05f) {
+					continue;
+				}
+				if ((now - existing.startTime) < existing.durationTicks * 0.75) {
+					double pad = existing.outerRadius + 0.5;
+					if (existing.blastCenter.squaredDistanceTo(centerVec) <= pad * pad) {
+						return;
+					}
+				}
+			}
+			for (BlastEvent existing : ACTIVE_FIRE_EVENTS) {
+				if (!existing.worldKey.equals(worldKey)) {
+					continue;
+				}
+				if ((now - existing.startTime) < existing.durationTicks * 0.6
+						&& existing.blastCenter.squaredDistanceTo(centerVec) <= 1.25) {
+					return;
+				}
+			}
+		}
+
 		int r = Math.min(5, (int) Math.ceil(outerRadius + 0.5f));
 		boolean isRing = innerRadius > 0.05f;
 		float midRing = (innerRadius + outerRadius) * 0.5f;
-		double minSearch = Math.max(0.0, innerRadius - 1.0);
-		double maxSearch = outerRadius + 1.0;
+		double minSearch = Math.max(0.0, innerRadius - 0.85);
+		double maxSearch = outerRadius + 0.85;
 		double minDistSq = minSearch * minSearch;
 		double maxDistSq = maxSearch * maxSearch;
-		Vec3d centerVec = Vec3d.ofCenter(center);
 		List<CandidateFace> candidates = new ArrayList<>();
 
 		for (int dx = -r; dx <= r; dx++) {
@@ -181,28 +215,40 @@ public final class ScorchDecalRenderer {
 			}
 		}
 
+		if (candidates.isEmpty()) {
+			return;
+		}
+
 		candidates.sort(Comparator.comparingDouble(c -> c.sortScore));
 		int limit = Math.min(MAX_DECALS_PER_EVENT, candidates.size());
-		long startTime = world.getTime();
-		RegistryKey<World> worldKey = world.getRegistryKey();
+		List<ScorchDecal> faces = new ArrayList<>(limit);
 
 		for (int i = 0; i < limit; i++) {
 			CandidateFace c = candidates.get(i);
-			DecalKey key = new DecalKey(worldKey, c.solidPos, c.face);
-			ACTIVE_BLAST_DECALS.remove(key);
-			ACTIVE_BLAST_DECALS.put(key, new ScorchDecal(
+			faces.add(new ScorchDecal(
 					worldKey,
 					c.solidPos,
 					c.face,
 					centerVec,
 					innerRadius,
 					outerRadius,
-					startTime,
+					now,
 					durationTicks
 			));
 		}
 
-		trimMap(ACTIVE_BLAST_DECALS, MAX_BLAST_DECALS);
+		BlastEvent event = new BlastEvent(worldKey, centerVec, innerRadius, outerRadius, now, durationTicks, faces);
+		if (isSmallFireScorch) {
+			ACTIVE_FIRE_EVENTS.add(event);
+			while (ACTIVE_FIRE_EVENTS.size() > MAX_FIRE_EVENTS) {
+				ACTIVE_FIRE_EVENTS.remove(0);
+			}
+		} else {
+			ACTIVE_BLAST_EVENTS.add(event);
+			while (ACTIVE_BLAST_EVENTS.size() > MAX_BLAST_EVENTS) {
+				ACTIVE_BLAST_EVENTS.remove(0);
+			}
+		}
 	}
 
 	private static void trimMap(Map<DecalKey, ScorchDecal> map, int maxSize) {
@@ -217,14 +263,13 @@ public final class ScorchDecalRenderer {
 		}
 	}
 
-	private static boolean pruneAndCheckVisible(
-			Map<DecalKey, ScorchDecal> map,
+	private static boolean pruneOilAndCheckVisible(
 			ClientWorld world,
 			RegistryKey<World> currentWorld,
 			double now
 	) {
 		boolean anyVisible = false;
-		Iterator<Map.Entry<DecalKey, ScorchDecal>> it = map.entrySet().iterator();
+		Iterator<Map.Entry<DecalKey, ScorchDecal>> it = ACTIVE_OIL_DECALS.entrySet().iterator();
 		while (it.hasNext()) {
 			ScorchDecal decal = it.next().getValue();
 			if (!decal.worldKey.equals(currentWorld) || (now - decal.startTime) >= decal.durationTicks) {
@@ -243,8 +288,41 @@ public final class ScorchDecalRenderer {
 		return anyVisible;
 	}
 
+	private static boolean pruneEventsAndCheckVisible(
+			List<BlastEvent> events,
+			ClientWorld world,
+			RegistryKey<World> currentWorld,
+			double now
+	) {
+		boolean anyVisible = false;
+		Iterator<BlastEvent> eventIt = events.iterator();
+		while (eventIt.hasNext()) {
+			BlastEvent event = eventIt.next();
+			if (!event.worldKey.equals(currentWorld) || (now - event.startTime) >= event.durationTicks) {
+				eventIt.remove();
+				continue;
+			}
+			Iterator<ScorchDecal> faceIt = event.faces.iterator();
+			while (faceIt.hasNext()) {
+				ScorchDecal decal = faceIt.next();
+				BlockState solid = world.getBlockState(decal.solidPos);
+				if (!Block.isFaceFullSquare(solid.getCollisionShape(world, decal.solidPos), decal.face)) {
+					faceIt.remove();
+				}
+			}
+			if (event.faces.isEmpty()) {
+				eventIt.remove();
+				continue;
+			}
+			if (now >= event.startTime) {
+				anyVisible = true;
+			}
+		}
+		return anyVisible;
+	}
+
 	private static void render(WorldRenderContext context) {
-		if (scorchShader == null || (ACTIVE_OIL_DECALS.isEmpty() && ACTIVE_BLAST_DECALS.isEmpty())) {
+		if (scorchShader == null || (ACTIVE_OIL_DECALS.isEmpty() && ACTIVE_BLAST_EVENTS.isEmpty() && ACTIVE_FIRE_EVENTS.isEmpty())) {
 			return;
 		}
 		ClientWorld world = context.world();
@@ -255,9 +333,10 @@ public final class ScorchDecalRenderer {
 		RegistryKey<World> currentWorld = world.getRegistryKey();
 		double now = world.getTime() + context.tickDelta();
 
-		boolean hasOil = pruneAndCheckVisible(ACTIVE_OIL_DECALS, world, currentWorld, now);
-		boolean hasBlast = pruneAndCheckVisible(ACTIVE_BLAST_DECALS, world, currentWorld, now);
-		if (!hasOil && !hasBlast) {
+		boolean hasOil = pruneOilAndCheckVisible(world, currentWorld, now);
+		boolean hasFire = pruneEventsAndCheckVisible(ACTIVE_FIRE_EVENTS, world, currentWorld, now);
+		boolean hasBlast = pruneEventsAndCheckVisible(ACTIVE_BLAST_EVENTS, world, currentWorld, now);
+		if (!hasOil && !hasFire && !hasBlast) {
 			return;
 		}
 
@@ -291,14 +370,33 @@ public final class ScorchDecalRenderer {
 			}
 		}
 
-		if (hasBlast) {
-			for (ScorchDecal decal : ACTIVE_BLAST_DECALS.values()) {
-				if (now < decal.startTime) {
+		if (hasFire) {
+			for (int i = 0; i < ACTIVE_FIRE_EVENTS.size(); i++) {
+				BlastEvent event = ACTIVE_FIRE_EVENTS.get(i);
+				if (now < event.startTime) {
 					continue;
 				}
-				float age = (float) MathHelper.clamp((now - decal.startTime) / (double) decal.durationTicks, 0.0, 1.0);
-				int light = WorldRenderer.getLightmapCoordinates(world, decal.solidPos.offset(decal.face));
-				emitDecalQuad(buffer, matrix, decal, age, light, now, 0.011f);
+				float age = (float) MathHelper.clamp((now - event.startTime) / (double) event.durationTicks, 0.0, 1.0);
+				float eps = 0.0095f + (i % 6) * 0.0003f;
+				for (ScorchDecal decal : event.faces) {
+					int light = WorldRenderer.getLightmapCoordinates(world, decal.solidPos.offset(decal.face));
+					emitDecalQuad(buffer, matrix, decal, age, light, now, eps);
+				}
+			}
+		}
+
+		if (hasBlast) {
+			for (int i = 0; i < ACTIVE_BLAST_EVENTS.size(); i++) {
+				BlastEvent event = ACTIVE_BLAST_EVENTS.get(i);
+				if (now < event.startTime) {
+					continue;
+				}
+				float age = (float) MathHelper.clamp((now - event.startTime) / (double) event.durationTicks, 0.0, 1.0);
+				float eps = 0.011f + (i % 8) * 0.0005f;
+				for (ScorchDecal decal : event.faces) {
+					int light = WorldRenderer.getLightmapCoordinates(world, decal.solidPos.offset(decal.face));
+					emitDecalQuad(buffer, matrix, decal, age, light, now, eps);
+				}
 			}
 		}
 
@@ -328,9 +426,9 @@ public final class ScorchDecalRenderer {
 		float z1 = z0 + 1.0f;
 
 		boolean connected = decal.outerRadius <= 0.01f;
-		float cx = connected ? (float) (decal.solidPos.getX() - (decal.solidPos.getX() & 1023)) : (float) decal.blastCenter.x;
-		float cy = connected ? (float) (decal.solidPos.getY() - (decal.solidPos.getY() & 1023)) : (float) decal.blastCenter.y;
-		float cz = connected ? (float) (decal.solidPos.getZ() - (decal.solidPos.getZ() & 1023)) : (float) decal.blastCenter.z;
+		float cx = connected ? (float) (decal.solidPos.getX() - (decal.solidPos.getX() & 255)) : (float) decal.blastCenter.x;
+		float cy = connected ? (float) (decal.solidPos.getY() - (decal.solidPos.getY() & 255)) : (float) decal.blastCenter.y;
+		float cz = connected ? (float) (decal.solidPos.getZ() - (decal.solidPos.getZ() & 255)) : (float) decal.blastCenter.z;
 
 		float innerNorm = MathHelper.clamp(decal.innerRadius / 8.0f, 0.0f, 1.0f);
 		float outerNorm = MathHelper.clamp(decal.outerRadius / 8.0f, 0.0f, 1.0f);
@@ -458,6 +556,34 @@ public final class ScorchDecalRenderer {
 	}
 
 	private record CandidateFace(BlockPos solidPos, Direction face, double sortScore) {
+	}
+
+	private static final class BlastEvent {
+		final RegistryKey<World> worldKey;
+		final Vec3d blastCenter;
+		final float innerRadius;
+		final float outerRadius;
+		final long startTime;
+		final int durationTicks;
+		final List<ScorchDecal> faces;
+
+		BlastEvent(
+				RegistryKey<World> worldKey,
+				Vec3d blastCenter,
+				float innerRadius,
+				float outerRadius,
+				long startTime,
+				int durationTicks,
+				List<ScorchDecal> faces
+		) {
+			this.worldKey = worldKey;
+			this.blastCenter = blastCenter;
+			this.innerRadius = innerRadius;
+			this.outerRadius = outerRadius;
+			this.startTime = startTime;
+			this.durationTicks = durationTicks;
+			this.faces = faces;
+		}
 	}
 
 	private static final class ScorchDecal {

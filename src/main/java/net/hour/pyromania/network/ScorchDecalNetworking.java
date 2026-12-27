@@ -27,7 +27,16 @@ public final class ScorchDecalNetworking {
 			float outerRadius,
 			int durationTicks
 	) {
+		double maxRange = (innerRadius > 0.05f || outerRadius >= 1.8f) ? 64.0 : 32.0;
+		double maxRangeSq = maxRange * maxRange;
+		double cx = center.getX() + 0.5;
+		double cy = center.getY() + 0.5;
+		double cz = center.getZ() + 0.5;
+
 		for (ServerPlayerEntity player : PlayerLookup.tracking(world, center)) {
+			if (player.squaredDistanceTo(cx, cy, cz) > maxRangeSq) {
+				continue;
+			}
 			PacketByteBuf buf = PacketByteBufs.create();
 			buf.writeBlockPos(center);
 			buf.writeFloat(innerRadius);

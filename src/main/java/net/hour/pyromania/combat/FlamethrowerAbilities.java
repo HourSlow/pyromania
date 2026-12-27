@@ -5,9 +5,11 @@ import net.hour.pyromania.block.OilLayerBlock;
 import net.hour.pyromania.entity.DragonsFuryFireballEntity;
 import net.hour.pyromania.item.FlamethrowerItem;
 import net.hour.pyromania.network.ScorchDecalNetworking;
+import net.hour.pyromania.network.SupernovaNetworking;
 import net.hour.pyromania.registry.ModBlocks;
 import net.hour.pyromania.registry.ModCriteria;
 import net.hour.pyromania.registry.ModDamageTypes;
+import net.hour.pyromania.registry.ModSounds;
 import net.minecraft.block.AbstractFireBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -18,9 +20,12 @@ import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.TntEntity;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.mob.AmbientEntity;
+import net.minecraft.entity.mob.WaterCreatureEntity;
+import net.minecraft.entity.passive.AllayEntity;
 import net.minecraft.entity.passive.GolemEntity;
+import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.passive.TameableEntity;
-import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ExplosiveProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
@@ -68,6 +73,7 @@ public final class FlamethrowerAbilities {
 
 		boolean reflectedAny = false;
 		boolean extinguishedAny = false;
+		boolean pushedAny = false;
 		boolean scoopedFire = false;
 		boolean soulFireGust = false;
 
@@ -97,16 +103,15 @@ public final class FlamethrowerAbilities {
 				world.spawnParticles(ParticleTypes.CRIT, projectile.getX(), projectile.getY(), projectile.getZ(), 3, 0.15, 0.15, 0.15, 0.08);
 				reflectedAny = true;
 			} else if (entity instanceof LivingEntity living) {
-				if (isFriendlyToPlayer(player, living)) {
-					if (living.isOnFire() || living.getFireTicks() > 0) {
-						living.extinguish();
-						world.spawnParticles(ParticleTypes.CLOUD, living.getX(), living.getBodyY(0.5), living.getZ(), 5, 0.3, 0.4, 0.3, 0.04);
-						extinguishedAny = true;
-					}
-				} else {
-					if (living.isOnFire() || living.getFireTicks() > 0) {
-						scoopedFire = true;
-					}
+				boolean friendly = isFriendlyToPlayer(player, living);
+				if (living.isOnFire() || living.getFireTicks() > 0) {
+					living.extinguish();
+					living.setOnFire(false);
+					BurnEscalationManager.clearHeat(living);
+					world.spawnParticles(ParticleTypes.CLOUD, living.getX(), living.getBodyY(0.5), living.getZ(), 5, 0.3, 0.4, 0.3, 0.04);
+					extinguishedAny = true;
+				}
+				if (!friendly) {
 					Vec3d push = new Vec3d(
 							look.x * 1.35,
 							MathHelper.clamp(look.y * 0.85 + 0.38, 0.32, 0.85),
@@ -115,6 +120,7 @@ public final class FlamethrowerAbilities {
 					living.setVelocity(push);
 					living.velocityModified = true;
 					living.fallDistance = 0.0f;
+					pushedAny = true;
 				}
 			} else if (entity instanceof TntEntity tnt) {
 				Vec3d push = new Vec3d(
@@ -144,6 +150,7 @@ public final class FlamethrowerAbilities {
 				);
 				entity.setVelocity(push);
 				entity.velocityModified = true;
+				pushedAny = true;
 			} else if (entity instanceof AbstractMinecartEntity || entity instanceof BoatEntity) {
 				Vec3d push = new Vec3d(
 						look.x * 1.05,
@@ -152,6 +159,7 @@ public final class FlamethrowerAbilities {
 				);
 				entity.setVelocity(push);
 				entity.velocityModified = true;
+				pushedAny = true;
 			}
 		}
 
@@ -195,7 +203,7 @@ public final class FlamethrowerAbilities {
 		}
 
 		Vec3d muzzle = FlameStreamManager.getMuzzlePosition(world, player);
-		if (scoopedFire) {
+		if (scoopedFire && !extinguishedAny) {
 			FlameStreamManager.spawnFlameGust(world, player, muzzle, look, soulFireGust);
 		}
 		for (int i = 0; i < 8; i++) {
@@ -208,10 +216,10 @@ public final class FlamethrowerAbilities {
 		}
 		world.spawnParticles(ParticleTypes.POOF, muzzle.x + look.x, muzzle.y + look.y, muzzle.z + look.z, 3, 0.35, 0.35, 0.35, 0.06);
 
+		boolean airblastSuccess = reflectedAny || extinguishedAny || pushedAny || scoopedFire;
 		world.playSound(null, player.getX(), player.getY(), player.getZ(),
-				SoundEvents.ENTITY_ENDER_DRAGON_FLAP, SoundCategory.PLAYERS, 0.75f, 1.65f);
-		world.playSound(null, player.getX(), player.getY(), player.getZ(),
-				SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, SoundCategory.PLAYERS, 0.7f, 1.3f);
+				airblastSuccess ? ModSounds.FLAMETHROWER_AIRBLAST_SUCCESSFUL : ModSounds.FLAMETHROWER_AIRBLAST_UNSUCCESSFUL,
+				SoundCategory.PLAYERS, airblastSuccess ? 0.55f : 0.48f, 0.96f + world.random.nextFloat() * 0.08f);
 		return true;
 	}
 
@@ -314,7 +322,8 @@ public final class FlamethrowerAbilities {
 		Box novaBox = player.getBoundingBox().expand(radius, 3.0, radius);
 		OilManager.tryIgniteOilBlocksNear(world, center, radius, player);
 		net.minecraft.util.math.BlockPos novaBase = net.minecraft.util.math.BlockPos.ofFloored(center);
-		ScorchDecalNetworking.sendScorchRing(world, novaBase, 2.0f, 4.8f, 180);
+		ScorchDecalNetworking.sendScorchRing(world, novaBase, 2.0f, 4.8f, 220);
+		SupernovaNetworking.sendSupernovaBlast(world, center, (float) radius, 20);
 		for (int dx = -5; dx <= 5; dx++) {
 			for (int dy = -2; dy <= 2; dy++) {
 				for (int dz = -5; dz <= 5; dz++) {
@@ -362,29 +371,33 @@ public final class FlamethrowerAbilities {
 			ModCriteria.trigger(player, ModCriteria.EVENT_NOVA_MULTI_HIT);
 		}
 
-		int ringPoints = 18;
+		int ringPoints = 16;
 		for (int i = 0; i < ringPoints; i++) {
 			double angle = (Math.PI * 2.0 * i) / ringPoints;
 			double cos = Math.cos(angle);
 			double sin = Math.sin(angle);
 
-			world.spawnParticles(ParticleTypes.FLAME, center.x, center.y, center.z, 0, cos * 0.55, 0.04, sin * 0.55, 1.0);
+			world.spawnParticles(ParticleTypes.FLAME,
+					center.x + cos * 0.6, center.y - 0.1, center.z + sin * 0.6,
+					0, cos * 0.85, 0.08, sin * 0.85, 1.0);
 			if (i % 2 == 0) {
-				world.spawnParticles(ParticleTypes.SOUL_FIRE_FLAME, center.x, center.y + 0.15, center.z, 0, cos * 0.45, 0.08, sin * 0.45, 1.0);
+				world.spawnParticles(ParticleTypes.SOUL_FIRE_FLAME,
+						center.x + cos * 0.5, center.y + 0.25, center.z + sin * 0.5,
+						0, cos * 0.65, 0.16, sin * 0.65, 1.0);
 			}
-			if (i % 3 == 0) {
-				world.spawnParticles(ParticleTypes.DRAGON_BREATH, center.x + cos * 1.4, center.y, center.z + sin * 1.4, 0, cos * 0.35, 0.02, sin * 0.35, 1.0);
-				world.spawnParticles(ParticleTypes.END_ROD, center.x, center.y, center.z, 0, cos * 0.6, 0.12, sin * 0.6, 1.0);
+			if (i % 4 == 0) {
+				world.spawnParticles(ParticleTypes.EXPLOSION,
+						center.x + cos * 3.1, center.y + 0.1, center.z + sin * 3.1,
+						1, 0.15, 0.15, 0.15, 0.0);
+				world.spawnParticles(ParticleTypes.END_ROD,
+						center.x + cos * 0.9, center.y + 0.1, center.z + sin * 0.9,
+						0, cos * 0.55, 0.28, sin * 0.55, 1.0);
 			}
 		}
-		world.spawnParticles(ParticleTypes.LAVA, center.x, center.y, center.z, 6, 1.4, 0.5, 1.4, 0.1);
+		world.spawnParticles(ParticleTypes.LAVA, center.x, center.y, center.z, 8, 1.8, 0.6, 1.8, 0.14);
 
 		world.playSound(null, player.getX(), player.getY(), player.getZ(),
-				SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.PLAYERS, 0.75f, 1.45f);
-		world.playSound(null, player.getX(), player.getY(), player.getZ(),
-				SoundEvents.ENTITY_BLAZE_SHOOT, SoundCategory.PLAYERS, 1.0f, 0.7f);
-		world.playSound(null, player.getX(), player.getY(), player.getZ(),
-				SoundEvents.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 0.65f, 1.6f);
+				ModSounds.NOVA_EXPLOSION, SoundCategory.PLAYERS, 0.70f, 0.96f + world.random.nextFloat() * 0.08f);
 		return true;
 	}
 
@@ -395,7 +408,11 @@ public final class FlamethrowerAbilities {
 		if (target instanceof TameableEntity tameable && player.getUuid().equals(tameable.getOwnerUuid())) {
 			return true;
 		}
-		return target instanceof VillagerEntity || target instanceof GolemEntity;
+		return target instanceof PassiveEntity
+				|| target instanceof GolemEntity
+				|| target instanceof AllayEntity
+				|| target instanceof AmbientEntity
+				|| target instanceof WaterCreatureEntity;
 	}
 
 	private static void playDryClick(ServerWorld world, PlayerEntity player) {

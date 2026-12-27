@@ -59,6 +59,10 @@ public final class BurnEscalationManager {
 		return state != null ? state.heat : 0.0f;
 	}
 
+	public static void clearHeat(LivingEntity entity) {
+		STATES.remove(entity.getUuid());
+	}
+
 	public static boolean isExtraFlammable(LivingEntity entity) {
 		return entity instanceof CreeperEntity
 				|| entity instanceof SpiderEntity

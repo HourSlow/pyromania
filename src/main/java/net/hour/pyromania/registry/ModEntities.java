@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
 import net.hour.pyromania.Pyromania;
 import net.hour.pyromania.entity.AccelerantFlaskEntity;
 import net.hour.pyromania.entity.DragonsFuryFireballEntity;
+import net.hour.pyromania.entity.FlamethrowerFlameEntity;
 import net.hour.pyromania.entity.OilArrowEntity;
 import net.minecraft.entity.EntityDimensions;
 import net.minecraft.entity.EntityType;
@@ -39,6 +40,16 @@ public final class ModEntities {
 					.dimensions(EntityDimensions.fixed(0.5f, 0.5f))
 					.trackRangeBlocks(64)
 					.trackedUpdateRate(20)
+					.build()
+	);
+
+	public static final EntityType<FlamethrowerFlameEntity> FLAMETHROWER_FLAME = Registry.register(
+			Registries.ENTITY_TYPE,
+			Pyromania.id("flamethrower_flame"),
+			FabricEntityTypeBuilder.<FlamethrowerFlameEntity>create(SpawnGroup.MISC, FlamethrowerFlameEntity::new)
+					.dimensions(EntityDimensions.fixed(0.42f, 0.42f))
+					.trackRangeBlocks(48)
+					.trackedUpdateRate(4)
 					.build()
 	);
 

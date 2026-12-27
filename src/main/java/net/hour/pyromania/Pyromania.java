@@ -19,6 +19,7 @@ import net.hour.pyromania.registry.ModItems;
 import net.hour.pyromania.registry.ModLootTables;
 import net.hour.pyromania.registry.ModParticles;
 import net.hour.pyromania.registry.ModRecipes;
+import net.hour.pyromania.registry.ModSounds;
 import net.minecraft.util.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,7 +40,9 @@ public class Pyromania implements ModInitializer {
 
 		ModEnchantments.register();
 		ModEntities.register();
+
 		ModParticles.register();
+		ModSounds.register();
 
 		ModRecipes.register();
 		ModLootTables.register();

@@ -9,6 +9,7 @@
   "entity.pyromania.dragons_fury_fireball": "Fury Fireball",
   "entity.pyromania.accelerant_flask": "Accelerant Flask",
   "entity.pyromania.oil_arrow": "Oil-Tipped Arrow",
+  "entity.pyromania.flamethrower_flame": "Flamethrower Flame",
 
   "enchantment.pyromania.degreaser": "Compressor",
   "enchantment.pyromania.backburner": "Backburner",
@@ -58,5 +59,11 @@
   "advancement.pyromania.slippery_slope.title": "Fuel to the Fire",
   "advancement.pyromania.slippery_slope.description": "Obtain an Accelerant Flask",
   "advancement.pyromania.chain_reaction.title": "Chain Reaction",
-  "advancement.pyromania.chain_reaction.description": "Chain-detonate 3 or more oiled enemies at once"
+  "advancement.pyromania.chain_reaction.description": "Chain-detonate 3 or more oiled enemies at once",
+
+  "subtitles.pyromania.flamethrower_loop": "Flamethrower roars",
+  "subtitles.pyromania.flamethrower_airblast_successful": "Compressor blasts",
+  "subtitles.pyromania.flamethrower_airblast_unsuccessful": "Compressor hisses",
+  "subtitles.pyromania.flask_glass_explode": "Accelerant flask shatters",
+  "subtitles.pyromania.nova_explosion": "Supernova detonates"
 }

@@ -5,6 +5,7 @@ import net.hour.pyromania.combat.OilManager;
 import net.hour.pyromania.registry.ModEntities;
 import net.hour.pyromania.registry.ModItems;
 import net.hour.pyromania.registry.ModParticles;
+import net.hour.pyromania.registry.ModSounds;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
@@ -15,7 +16,6 @@ import net.minecraft.particle.ItemStackParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
@@ -77,9 +77,7 @@ public class AccelerantFlaskEntity extends ThrownItemEntity {
 				impact.x, impact.y + 0.25, impact.z, 4, 0.7, 0.25, 0.7, 0.03);
 
 		serverWorld.playSound(null, impact.x, impact.y, impact.z,
-				SoundEvents.ENTITY_SPLASH_POTION_BREAK, SoundCategory.PLAYERS, 0.9f, 0.85f);
-		serverWorld.playSound(null, impact.x, impact.y, impact.z,
-				SoundEvents.ITEM_BUCKET_EMPTY, SoundCategory.PLAYERS, 0.7f, 0.9f);
+				ModSounds.FLASK_GLASS_EXPLODE, SoundCategory.PLAYERS, 0.52f, 0.94f + serverWorld.random.nextFloat() * 0.12f);
 
 		Box splashBox = new Box(
 				impact.x - SPLASH_RADIUS, impact.y - 1.5, impact.z - SPLASH_RADIUS,

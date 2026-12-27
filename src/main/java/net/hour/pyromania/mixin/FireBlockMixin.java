@@ -78,7 +78,9 @@ public class FireBlockMixin {
 			);
 			serverWorld.spawnEntity(charcoal);
 		}
-		ScorchDecalNetworking.sendScorchDecal(serverWorld, pos, 1.35f, 140);
+		if (random.nextFloat() < 0.35f) {
+			ScorchDecalNetworking.sendScorchDecal(serverWorld, pos, 1.35f, 140);
+		}
 	}
 
 	@Inject(method = "scheduledTick", at = @At("TAIL"))
@@ -91,14 +93,10 @@ public class FireBlockMixin {
 	) {
 		if (!world.getBlockState(pos).isOf(Blocks.FIRE)) {
 			BlockPos below = pos.down();
-			if (Block.isFaceFullSquare(world.getBlockState(below).getCollisionShape(world, below), Direction.UP)) {
+			if (random.nextFloat() < 0.25f && Block.isFaceFullSquare(world.getBlockState(below).getCollisionShape(world, below), Direction.UP)) {
 				ScorchDecalNetworking.sendScorchDecal(world, pos, 1.1f, 120);
 			}
 			return;
-		}
-
-		if (random.nextFloat() < 0.4f && hasAdjacentFlammable(world, pos)) {
-			ScorchDecalNetworking.sendScorchDecal(world, pos, 1.15f, 100);
 		}
 
 		if (countAdjacentFires(world, pos) >= 3) {
@@ -156,17 +154,6 @@ public class FireBlockMixin {
 			}
 		}
 		return count;
-	}
-
-	@Unique
-	private static boolean hasAdjacentFlammable(ServerWorld world, BlockPos pos) {
-		for (Direction dir : Direction.values()) {
-			BlockState neighbor = world.getBlockState(pos.offset(dir));
-			if (FlammableBlockRegistry.getDefaultInstance().get(neighbor.getBlock()).getBurnChance() > 0) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	@Unique

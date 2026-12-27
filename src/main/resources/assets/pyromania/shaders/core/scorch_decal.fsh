@@ -14,9 +14,11 @@ in vec4 lightColor;
 out vec4 fragColor;
 
 float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
+    uvec2 q = uvec2(ivec2(floor(p)));
+    uint h = q.x * 374761393u + q.y * 668265263u;
+    h = (h ^ (h >> 13u)) * 1274126177u;
+    h = h ^ (h >> 16u);
+    return float(h & 0x00FFFFFFu) / 16777216.0;
 }
 
 float valueNoise(vec2 p) {
@@ -109,9 +111,9 @@ void main() {
         coreMask = 1.0 - smoothstep(0.0, 0.78, normDist);
     }
 
-    float fade = 1.0 - smoothstep(0.62, 1.0, age);
+    float fade = 1.0 - smoothstep(0.42, 1.0, age);
     float alpha = charMask * fade * 0.84;
-    if (alpha < 0.04) {
+    if (alpha < 0.02) {
         discard;
     }
 
