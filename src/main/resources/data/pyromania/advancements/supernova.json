@@ -1,0 +1,26 @@
+{
+  "parent": "pyromania:root",
+  "display": {
+    "icon": {
+      "item": "minecraft:nether_star"
+    },
+    "title": {
+      "translate": "advancement.pyromania.supernova.title"
+    },
+    "description": {
+      "translate": "advancement.pyromania.supernova.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "nova_hit": {
+      "trigger": "pyromania:event",
+      "conditions": {
+        "event": "nova_multi_hit"
+      }
+    }
+  }
+}

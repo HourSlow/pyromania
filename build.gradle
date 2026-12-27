@@ -37,6 +37,18 @@ processResources {
 	}
 }
 
+loom {
+	runs {
+		configureEach {
+			vmArgs "--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow"
+		}
+		client {
+			programArgs "--username", "HourSlow"
+			programArgs "--uuid", "7a2ae287-7bb6-47ba-af80-680015cdf298"
+		}
+	}
+}
+
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 17
 }

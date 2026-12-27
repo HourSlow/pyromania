@@ -1,0 +1,6 @@
+{
+  "message_id": "pyromania.oil_flash",
+  "scaling": "when_caused_by_living_non_player",
+  "exhaustion": 0.1,
+  "effects": "burning"
+}

@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "pyromania:flamethrower",
+    "pyromania:dragons_fury",
+    "pyromania:plasma_nova",
+    "pyromania:oil_flash"
+  ]
+}

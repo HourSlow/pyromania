@@ -1,0 +1,26 @@
+{
+  "parent": "pyromania:return_to_sender",
+  "display": {
+    "icon": {
+      "item": "minecraft:water_bucket"
+    },
+    "title": {
+      "translate": "advancement.pyromania.team_player.title"
+    },
+    "description": {
+      "translate": "advancement.pyromania.team_player.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "extinguish": {
+      "trigger": "pyromania:event",
+      "conditions": {
+        "event": "airblast_extinguish"
+      }
+    }
+  }
+}

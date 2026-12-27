@@ -1,0 +1,26 @@
+{
+  "parent": "pyromania:root",
+  "display": {
+    "icon": {
+      "item": "minecraft:magma_cream"
+    },
+    "title": {
+      "translate": "advancement.pyromania.fuel_to_the_fire.title"
+    },
+    "description": {
+      "translate": "advancement.pyromania.fuel_to_the_fire.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "fury_kill": {
+      "trigger": "pyromania:event",
+      "conditions": {
+        "event": "fury_burning_kill"
+      }
+    }
+  }
+}

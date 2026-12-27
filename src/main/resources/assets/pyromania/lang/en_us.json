@@ -1,0 +1,62 @@
+{
+  "item.pyromania.flamethrower": "Flamethrower",
+  "item.pyromania.accelerant_flask": "Accelerant Flask",
+  "item.pyromania.oil_arrow": "Oil-Tipped Arrow",
+
+  "block.pyromania.oil_layer": "Oil Slick",
+  "block.pyromania.fuel_drum": "Fuel Drum",
+
+  "entity.pyromania.dragons_fury_fireball": "Fury Fireball",
+  "entity.pyromania.accelerant_flask": "Accelerant Flask",
+  "entity.pyromania.oil_arrow": "Oil-Tipped Arrow",
+
+  "enchantment.pyromania.degreaser": "Compressor",
+  "enchantment.pyromania.backburner": "Backburner",
+  "enchantment.pyromania.dragons_fury": "Fury",
+  "enchantment.pyromania.phlogistinator": "Supernova",
+  "enchantment.pyromania.backdraft": "Firebreak",
+
+  "effect.pyromania.oiled": "Oiled",
+
+  "tooltip.pyromania.flamethrower.fuel": "Fuel: %s / %s",
+  "tooltip.pyromania.flamethrower.lmb": "Hold LMB: Fire Stream",
+  "tooltip.pyromania.flamethrower.rmb.degreaser": "RMB: Airblast",
+  "tooltip.pyromania.flamethrower.rmb.backburner": "RMB: Lunge",
+  "tooltip.pyromania.flamethrower.rmb.dragons_fury": "RMB: Fireball",
+  "tooltip.pyromania.flamethrower.rmb.phlogistinator": "RMB: Nova",
+  "tooltip.pyromania.flamethrower.refuel": "Refuel with Blaze Powder or Coal (Crafting / Sneak + Offhand)",
+  "tooltip.pyromania.accelerant_flask.splash": "Throw to douse targets & ground in flammable oil",
+  "tooltip.pyromania.accelerant_flask.ignite": "Any fire triggers a chain reaction",
+
+  "gamerule.oilDecay": "Oil decay",
+
+  "death.attack.pyromania.flamethrower": "%1$s was roasted alive",
+  "death.attack.pyromania.flamethrower.player": "%1$s was roasted alive by %2$s",
+  "death.attack.pyromania.flamethrower.item": "%1$s was roasted alive by %2$s using %3$s",
+  "death.attack.pyromania.dragons_fury": "%1$s was incinerated by a fireball",
+  "death.attack.pyromania.dragons_fury.player": "%1$s was incinerated by %2$s",
+  "death.attack.pyromania.dragons_fury.item": "%1$s was incinerated by %2$s using %3$s",
+  "death.attack.pyromania.plasma_nova": "%1$s was vaporized in a fiery nova",
+  "death.attack.pyromania.plasma_nova.player": "%1$s was vaporized in %2$s's fiery nova",
+  "death.attack.pyromania.plasma_nova.item": "%1$s was vaporized by %2$s using %3$s",
+  "death.attack.pyromania.oil_flash": "%1$s got ignited and charred",
+  "death.attack.pyromania.oil_flash.player": "%1$s got ignited and charred by %2$s",
+  "death.attack.pyromania.oil_flash.item": "%1$s got ignited and charred by %2$s using %3$s",
+
+  "advancement.pyromania.root.title": "Pyromania",
+  "advancement.pyromania.root.description": "Watch the World go up in Flames!",
+  "advancement.pyromania.return_to_sender.title": "Same-day Shipping",
+  "advancement.pyromania.return_to_sender.description": "Reflect a projectile using Airblast",
+  "advancement.pyromania.team_player.title": "Firefighter",
+  "advancement.pyromania.team_player.description": "Extinguish a burning entity with Airblast",
+  "advancement.pyromania.spy_check.title": "Surprise!",
+  "advancement.pyromania.spy_check.description": "Finish off an enemy with a Backburner back-crit",
+  "advancement.pyromania.fuel_to_the_fire.title": "Dragon's Fury",
+  "advancement.pyromania.fuel_to_the_fire.description": "Finish off an already-burning enemy with Fury",
+  "advancement.pyromania.supernova.title": "Doomsday",
+  "advancement.pyromania.supernova.description": "Blast 3 or more enemies with a single Nova explosion",
+  "advancement.pyromania.slippery_slope.title": "Fuel to the Fire",
+  "advancement.pyromania.slippery_slope.description": "Obtain an Accelerant Flask",
+  "advancement.pyromania.chain_reaction.title": "Chain Reaction",
+  "advancement.pyromania.chain_reaction.description": "Chain-detonate 3 or more oiled enemies at once"
+}

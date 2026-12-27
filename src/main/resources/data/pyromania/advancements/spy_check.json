@@ -1,0 +1,26 @@
+{
+  "parent": "pyromania:root",
+  "display": {
+    "icon": {
+      "item": "minecraft:blaze_powder"
+    },
+    "title": {
+      "translate": "advancement.pyromania.spy_check.title"
+    },
+    "description": {
+      "translate": "advancement.pyromania.spy_check.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "back_crit_kill": {
+      "trigger": "pyromania:event",
+      "conditions": {
+        "event": "backburner_crit_kill"
+      }
+    }
+  }
+}

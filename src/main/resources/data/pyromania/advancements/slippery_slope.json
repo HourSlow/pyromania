@@ -1,0 +1,32 @@
+{
+  "parent": "pyromania:root",
+  "display": {
+    "icon": {
+      "item": "pyromania:accelerant_flask"
+    },
+    "title": {
+      "translate": "advancement.pyromania.slippery_slope.title"
+    },
+    "description": {
+      "translate": "advancement.pyromania.slippery_slope.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_flask": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "pyromania:accelerant_flask"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

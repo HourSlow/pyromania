@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "pyromania:block/fuel_drum_bottom",
+    "side": "pyromania:block/fuel_drum_side",
+    "top": "pyromania:block/fuel_drum_top"
+  }
+}

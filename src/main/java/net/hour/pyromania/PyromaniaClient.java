@@ -1,10 +1,53 @@
 package net.hour.pyromania;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.hour.pyromania.client.OilArrowEntityRenderer;
+import net.hour.pyromania.client.OilBurnRenderer;
+import net.hour.pyromania.client.OilDropletParticle;
+import net.hour.pyromania.client.ScorchDecalRenderer;
+import net.hour.pyromania.item.FlamethrowerItem;
+import net.hour.pyromania.network.FlamethrowerNetworking;
+import net.hour.pyromania.registry.ModBlocks;
+import net.hour.pyromania.registry.ModEntities;
+import net.hour.pyromania.registry.ModParticles;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.entity.FlyingItemEntityRenderer;
 
 public class PyromaniaClient implements ClientModInitializer {
-    @Override
-    public void onInitializeClient() {
+	private static boolean wasFiring = false;
 
-    }
+	@Override
+	public void onInitializeClient() {
+		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.OIL_LAYER, RenderLayer.getTranslucent());
+		ParticleFactoryRegistry.getInstance().register(ModParticles.OIL_DROPLET, OilDropletParticle.Factory::new);
+		OilBurnRenderer.register();
+		ScorchDecalRenderer.register();
+		EntityRendererRegistry.register(ModEntities.DRAGONS_FURY_FIREBALL,
+				ctx -> new FlyingItemEntityRenderer<>(ctx, 1.35f, true));
+		EntityRendererRegistry.register(ModEntities.ACCELERANT_FLASK,
+				FlyingItemEntityRenderer::new);
+		EntityRendererRegistry.register(ModEntities.OIL_ARROW,
+				OilArrowEntityRenderer::new);
+
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (client.player == null || client.world == null) {
+				wasFiring = false;
+				return;
+			}
+
+			boolean shouldFire = client.currentScreen == null
+					&& client.options.attackKey.isPressed()
+					&& !client.player.isSpectator()
+					&& client.player.getMainHandStack().getItem() instanceof FlamethrowerItem;
+
+			if (shouldFire != wasFiring) {
+				wasFiring = shouldFire;
+				FlamethrowerNetworking.sendFiringState(shouldFire);
+			}
+		});
+	}
 }

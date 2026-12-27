@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "AAA",
+    "AFA",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:arrow"
+    },
+    "F": {
+      "item": "pyromania:accelerant_flask"
+    }
+  },
+  "result": {
+    "item": "pyromania:oil_arrow",
+    "count": 8
+  }
+}

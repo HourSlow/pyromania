@@ -1,0 +1,493 @@
+package net.hour.pyromania.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.hour.pyromania.Pyromania;
+import net.hour.pyromania.network.ScorchDecalNetworking;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.ShaderProgram;
+import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.BufferRenderer;
+import net.minecraft.client.render.Tessellator;
+import net.minecraft.client.render.VertexFormat;
+import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Environment(EnvType.CLIENT)
+public final class ScorchDecalRenderer {
+	private static final int MAX_DECALS_PER_EVENT = 56;
+	private static final int MAX_OIL_DECALS = 256;
+	private static final int MAX_BLAST_DECALS = 160;
+	private static final Map<DecalKey, ScorchDecal> ACTIVE_OIL_DECALS = new LinkedHashMap<>();
+	private static final Map<DecalKey, ScorchDecal> ACTIVE_BLAST_DECALS = new LinkedHashMap<>();
+
+	@Nullable
+	private static ShaderProgram scorchShader;
+
+	private ScorchDecalRenderer() {
+	}
+
+	public static void register() {
+		CoreShaderRegistrationCallback.EVENT.register(context ->
+				context.register(Pyromania.id("scorch_decal"), VertexFormats.POSITION_COLOR_TEXTURE_LIGHT, program -> scorchShader = program)
+		);
+
+		ClientPlayNetworking.registerGlobalReceiver(ScorchDecalNetworking.SCORCH_DECAL_ID, (client, handler, buf, responseSender) -> {
+			BlockPos center = buf.readBlockPos();
+			float innerRadius = buf.readFloat();
+			float outerRadius = buf.readFloat();
+			int durationTicks = buf.readShort();
+
+			client.execute(() -> {
+				if (client.world != null) {
+					collectBlastFaces(client.world, center, innerRadius, outerRadius, Math.max(40, durationTicks));
+				}
+			});
+		});
+
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			ACTIVE_OIL_DECALS.clear();
+			ACTIVE_BLAST_DECALS.clear();
+		});
+		WorldRenderEvents.AFTER_TRANSLUCENT.register(ScorchDecalRenderer::render);
+	}
+
+	public static void addOilBurnScorch(ClientWorld world, BlockPos oilPos, byte faceMask, int burnDurationTicks) {
+		long startTime = world.getTime() + Math.max(2, burnDurationTicks / 2);
+		int durationTicks = 140;
+		RegistryKey<World> worldKey = world.getRegistryKey();
+		Vec3d centerVec = Vec3d.ofCenter(oilPos);
+
+		tryAddOilFace(world, worldKey, oilPos.down(), Direction.UP, (faceMask & 1) != 0, centerVec, startTime, durationTicks);
+		tryAddOilFace(world, worldKey, oilPos.up(), Direction.DOWN, (faceMask & 2) != 0, centerVec, startTime, durationTicks);
+		tryAddOilFace(world, worldKey, oilPos.north(), Direction.SOUTH, (faceMask & 4) != 0, centerVec, startTime, durationTicks);
+		tryAddOilFace(world, worldKey, oilPos.south(), Direction.NORTH, (faceMask & 8) != 0, centerVec, startTime, durationTicks);
+		tryAddOilFace(world, worldKey, oilPos.west(), Direction.EAST, (faceMask & 16) != 0, centerVec, startTime, durationTicks);
+		tryAddOilFace(world, worldKey, oilPos.east(), Direction.WEST, (faceMask & 32) != 0, centerVec, startTime, durationTicks);
+
+		trimMap(ACTIVE_OIL_DECALS, MAX_OIL_DECALS);
+	}
+
+	private static void tryAddOilFace(
+			ClientWorld world,
+			RegistryKey<World> worldKey,
+			BlockPos solidPos,
+			Direction face,
+			boolean enabled,
+			Vec3d centerVec,
+			long startTime,
+			int durationTicks
+	) {
+		if (!enabled) {
+			return;
+		}
+		BlockPos immutable = solidPos.toImmutable();
+		BlockState solidState = world.getBlockState(immutable);
+		if (!Block.isFaceFullSquare(solidState.getCollisionShape(world, immutable), face)) {
+			return;
+		}
+		DecalKey key = new DecalKey(worldKey, immutable, face);
+		ACTIVE_OIL_DECALS.remove(key);
+		ACTIVE_OIL_DECALS.put(key, new ScorchDecal(
+				worldKey,
+				immutable,
+				face,
+				centerVec,
+				0.0f,
+				0.0f,
+				startTime,
+				durationTicks
+		));
+	}
+
+	private static void collectBlastFaces(
+			ClientWorld world,
+			BlockPos center,
+			float innerRadius,
+			float outerRadius,
+			int durationTicks
+	) {
+		int r = Math.min(5, (int) Math.ceil(outerRadius + 0.5f));
+		boolean isRing = innerRadius > 0.05f;
+		float midRing = (innerRadius + outerRadius) * 0.5f;
+		double minSearch = Math.max(0.0, innerRadius - 1.0);
+		double maxSearch = outerRadius + 1.0;
+		double minDistSq = minSearch * minSearch;
+		double maxDistSq = maxSearch * maxSearch;
+		Vec3d centerVec = Vec3d.ofCenter(center);
+		List<CandidateFace> candidates = new ArrayList<>();
+
+		for (int dx = -r; dx <= r; dx++) {
+			for (int dy = -2; dy <= 2; dy++) {
+				for (int dz = -r; dz <= r; dz++) {
+					BlockPos solidPos = center.add(dx, dy, dz);
+					BlockState solidState = world.getBlockState(solidPos);
+					if (solidState.isAir() || !solidState.getFluidState().isEmpty()) {
+						continue;
+					}
+					for (Direction face : Direction.values()) {
+						if (!Block.isFaceFullSquare(solidState.getCollisionShape(world, solidPos), face)) {
+							continue;
+						}
+						BlockPos airPos = solidPos.offset(face);
+						BlockState airState = world.getBlockState(airPos);
+						if (!airState.getFluidState().isEmpty() || airState.isOpaqueFullCube(world, airPos)) {
+							continue;
+						}
+						Vec3d faceCenter = Vec3d.ofCenter(solidPos).add(
+								face.getOffsetX() * 0.5,
+								face.getOffsetY() * 0.5,
+								face.getOffsetZ() * 0.5
+						);
+						double distSq;
+						if (isRing) {
+							double hdx = faceCenter.x - centerVec.x;
+							double hdz = faceCenter.z - centerVec.z;
+							distSq = hdx * hdx + hdz * hdz;
+						} else {
+							distSq = faceCenter.squaredDistanceTo(centerVec);
+						}
+						if (distSq >= minDistSq && distSq <= maxDistSq) {
+							double score = isRing ? Math.abs(Math.sqrt(distSq) - midRing) : distSq;
+							candidates.add(new CandidateFace(solidPos.toImmutable(), face, score));
+						}
+					}
+				}
+			}
+		}
+
+		candidates.sort(Comparator.comparingDouble(c -> c.sortScore));
+		int limit = Math.min(MAX_DECALS_PER_EVENT, candidates.size());
+		long startTime = world.getTime();
+		RegistryKey<World> worldKey = world.getRegistryKey();
+
+		for (int i = 0; i < limit; i++) {
+			CandidateFace c = candidates.get(i);
+			DecalKey key = new DecalKey(worldKey, c.solidPos, c.face);
+			ACTIVE_BLAST_DECALS.remove(key);
+			ACTIVE_BLAST_DECALS.put(key, new ScorchDecal(
+					worldKey,
+					c.solidPos,
+					c.face,
+					centerVec,
+					innerRadius,
+					outerRadius,
+					startTime,
+					durationTicks
+			));
+		}
+
+		trimMap(ACTIVE_BLAST_DECALS, MAX_BLAST_DECALS);
+	}
+
+	private static void trimMap(Map<DecalKey, ScorchDecal> map, int maxSize) {
+		while (map.size() > maxSize) {
+			Iterator<DecalKey> oldest = map.keySet().iterator();
+			if (oldest.hasNext()) {
+				oldest.next();
+				oldest.remove();
+			} else {
+				break;
+			}
+		}
+	}
+
+	private static boolean pruneAndCheckVisible(
+			Map<DecalKey, ScorchDecal> map,
+			ClientWorld world,
+			RegistryKey<World> currentWorld,
+			double now
+	) {
+		boolean anyVisible = false;
+		Iterator<Map.Entry<DecalKey, ScorchDecal>> it = map.entrySet().iterator();
+		while (it.hasNext()) {
+			ScorchDecal decal = it.next().getValue();
+			if (!decal.worldKey.equals(currentWorld) || (now - decal.startTime) >= decal.durationTicks) {
+				it.remove();
+				continue;
+			}
+			BlockState solid = world.getBlockState(decal.solidPos);
+			if (!Block.isFaceFullSquare(solid.getCollisionShape(world, decal.solidPos), decal.face)) {
+				it.remove();
+				continue;
+			}
+			if (now >= decal.startTime) {
+				anyVisible = true;
+			}
+		}
+		return anyVisible;
+	}
+
+	private static void render(WorldRenderContext context) {
+		if (scorchShader == null || (ACTIVE_OIL_DECALS.isEmpty() && ACTIVE_BLAST_DECALS.isEmpty())) {
+			return;
+		}
+		ClientWorld world = context.world();
+		if (world == null) {
+			return;
+		}
+
+		RegistryKey<World> currentWorld = world.getRegistryKey();
+		double now = world.getTime() + context.tickDelta();
+
+		boolean hasOil = pruneAndCheckVisible(ACTIVE_OIL_DECALS, world, currentWorld, now);
+		boolean hasBlast = pruneAndCheckVisible(ACTIVE_BLAST_DECALS, world, currentWorld, now);
+		if (!hasOil && !hasBlast) {
+			return;
+		}
+
+		MinecraftClient client = MinecraftClient.getInstance();
+		MatrixStack matrices = context.matrixStack();
+		Vec3d cam = context.camera().getPos();
+
+		matrices.push();
+		matrices.translate(-cam.x, -cam.y, -cam.z);
+		Matrix4f matrix = matrices.peek().getPositionMatrix();
+
+		client.gameRenderer.getLightmapTextureManager().enable();
+		RenderSystem.enableBlend();
+		RenderSystem.defaultBlendFunc();
+		RenderSystem.enableDepthTest();
+		RenderSystem.depthMask(false);
+		RenderSystem.disableCull();
+		RenderSystem.setShader(() -> scorchShader);
+
+		BufferBuilder buffer = Tessellator.getInstance().getBuffer();
+		buffer.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR_TEXTURE_LIGHT);
+
+		if (hasOil) {
+			for (ScorchDecal decal : ACTIVE_OIL_DECALS.values()) {
+				if (now < decal.startTime) {
+					continue;
+				}
+				float age = (float) MathHelper.clamp((now - decal.startTime) / (double) decal.durationTicks, 0.0, 1.0);
+				int light = WorldRenderer.getLightmapCoordinates(world, decal.solidPos.offset(decal.face));
+				emitDecalQuad(buffer, matrix, decal, age, light, now, 0.008f);
+			}
+		}
+
+		if (hasBlast) {
+			for (ScorchDecal decal : ACTIVE_BLAST_DECALS.values()) {
+				if (now < decal.startTime) {
+					continue;
+				}
+				float age = (float) MathHelper.clamp((now - decal.startTime) / (double) decal.durationTicks, 0.0, 1.0);
+				int light = WorldRenderer.getLightmapCoordinates(world, decal.solidPos.offset(decal.face));
+				emitDecalQuad(buffer, matrix, decal, age, light, now, 0.011f);
+			}
+		}
+
+		BufferRenderer.drawWithGlobalProgram(buffer.end());
+
+		RenderSystem.enableCull();
+		RenderSystem.depthMask(true);
+		RenderSystem.disableBlend();
+		client.gameRenderer.getLightmapTextureManager().disable();
+		matrices.pop();
+	}
+
+	private static void emitDecalQuad(
+			BufferBuilder buffer,
+			Matrix4f matrix,
+			ScorchDecal decal,
+			float age,
+			int light,
+			double now,
+			float eps
+	) {
+		float x0 = decal.solidPos.getX();
+		float y0 = decal.solidPos.getY();
+		float z0 = decal.solidPos.getZ();
+		float x1 = x0 + 1.0f;
+		float y1 = y0 + 1.0f;
+		float z1 = z0 + 1.0f;
+
+		boolean connected = decal.outerRadius <= 0.01f;
+		float cx = connected ? (float) (decal.solidPos.getX() - (decal.solidPos.getX() & 1023)) : (float) decal.blastCenter.x;
+		float cy = connected ? (float) (decal.solidPos.getY() - (decal.solidPos.getY() & 1023)) : (float) decal.blastCenter.y;
+		float cz = connected ? (float) (decal.solidPos.getZ() - (decal.solidPos.getZ() & 1023)) : (float) decal.blastCenter.z;
+
+		float innerNorm = MathHelper.clamp(decal.innerRadius / 8.0f, 0.0f, 1.0f);
+		float outerNorm = MathHelper.clamp(decal.outerRadius / 8.0f, 0.0f, 1.0f);
+		float alphaData = connected ? computeNeighborMask(decal, now) / 255.0f : 0.0f;
+
+		switch (decal.face) {
+			case UP -> {
+				float y = y1 + eps;
+				float a = connected ? alphaData : MathHelper.clamp(Math.abs(y - cy) / 8.0f, 0.0f, 1.0f);
+				putQuad(buffer, matrix,
+						x0, y, z0, x0 - cx, z0 - cz,
+						x0, y, z1, x0 - cx, z1 - cz,
+						x1, y, z1, x1 - cx, z1 - cz,
+						x1, y, z0, x1 - cx, z0 - cz,
+						age, innerNorm, outerNorm, a, light);
+			}
+			case DOWN -> {
+				float y = y0 - eps;
+				float a = connected ? alphaData : MathHelper.clamp(Math.abs(y - cy) / 8.0f, 0.0f, 1.0f);
+				putQuad(buffer, matrix,
+						x0, y, z1, x0 - cx, z1 - cz,
+						x0, y, z0, x0 - cx, z0 - cz,
+						x1, y, z0, x1 - cx, z0 - cz,
+						x1, y, z1, x1 - cx, z1 - cz,
+						age, innerNorm, outerNorm, a, light);
+			}
+			case NORTH -> {
+				float z = z0 - eps;
+				float a = connected ? alphaData : MathHelper.clamp(Math.abs(z - cz) / 8.0f, 0.0f, 1.0f);
+				putQuad(buffer, matrix,
+						x1, y0, z, x1 - cx, y0 - cy,
+						x0, y0, z, x0 - cx, y0 - cy,
+						x0, y1, z, x0 - cx, y1 - cy,
+						x1, y1, z, x1 - cx, y1 - cy,
+						age, innerNorm, outerNorm, a, light);
+			}
+			case SOUTH -> {
+				float z = z1 + eps;
+				float a = connected ? alphaData : MathHelper.clamp(Math.abs(z - cz) / 8.0f, 0.0f, 1.0f);
+				putQuad(buffer, matrix,
+						x0, y0, z, x0 - cx, y0 - cy,
+						x1, y0, z, x1 - cx, y0 - cy,
+						x1, y1, z, x1 - cx, y1 - cy,
+						x0, y1, z, x0 - cx, y1 - cy,
+						age, innerNorm, outerNorm, a, light);
+			}
+			case WEST -> {
+				float x = x0 - eps;
+				float a = connected ? alphaData : MathHelper.clamp(Math.abs(x - cx) / 8.0f, 0.0f, 1.0f);
+				putQuad(buffer, matrix,
+						x, y0, z0, z0 - cz, y0 - cy,
+						x, y0, z1, z1 - cz, y0 - cy,
+						x, y1, z1, z1 - cz, y1 - cy,
+						x, y1, z0, z0 - cz, y1 - cy,
+						age, innerNorm, outerNorm, a, light);
+			}
+			case EAST -> {
+				float x = x1 + eps;
+				float a = connected ? alphaData : MathHelper.clamp(Math.abs(x - cx) / 8.0f, 0.0f, 1.0f);
+				putQuad(buffer, matrix,
+						x, y0, z1, z1 - cz, y0 - cy,
+						x, y0, z0, z0 - cz, y0 - cy,
+						x, y1, z0, z0 - cz, y1 - cy,
+						x, y1, z1, z1 - cz, y1 - cy,
+						age, innerNorm, outerNorm, a, light);
+			}
+		}
+	}
+
+	private static int computeNeighborMask(ScorchDecal decal, double now) {
+		BlockPos pos = decal.solidPos;
+		Direction face = decal.face;
+		Direction axisU;
+		Direction axisV;
+
+		switch (face) {
+			case UP, DOWN -> {
+				axisU = Direction.EAST;
+				axisV = Direction.SOUTH;
+			}
+			case NORTH, SOUTH -> {
+				axisU = Direction.EAST;
+				axisV = Direction.UP;
+			}
+			default -> {
+				axisU = Direction.SOUTH;
+				axisV = Direction.UP;
+			}
+		}
+
+		int mask = 0;
+		if (hasVisibleOilDecal(decal.worldKey, pos.offset(axisU.getOpposite()), face, now)) mask |= 1;
+		if (hasVisibleOilDecal(decal.worldKey, pos.offset(axisU), face, now)) mask |= 2;
+		if (hasVisibleOilDecal(decal.worldKey, pos.offset(axisV.getOpposite()), face, now)) mask |= 4;
+		if (hasVisibleOilDecal(decal.worldKey, pos.offset(axisV), face, now)) mask |= 8;
+		if (hasVisibleOilDecal(decal.worldKey, pos.offset(axisU.getOpposite()).offset(axisV.getOpposite()), face, now)) mask |= 16;
+		if (hasVisibleOilDecal(decal.worldKey, pos.offset(axisU).offset(axisV.getOpposite()), face, now)) mask |= 32;
+		if (hasVisibleOilDecal(decal.worldKey, pos.offset(axisU.getOpposite()).offset(axisV), face, now)) mask |= 64;
+		if (hasVisibleOilDecal(decal.worldKey, pos.offset(axisU).offset(axisV), face, now)) mask |= 128;
+		return mask;
+	}
+
+	private static boolean hasVisibleOilDecal(RegistryKey<World> worldKey, BlockPos pos, Direction face, double now) {
+		ScorchDecal neighbor = ACTIVE_OIL_DECALS.get(new DecalKey(worldKey, pos, face));
+		return neighbor != null && now >= neighbor.startTime;
+	}
+
+	private static void putQuad(
+			BufferBuilder buffer,
+			Matrix4f matrix,
+			float x0, float y0, float z0, float u0, float v0,
+			float x1, float y1, float z1, float u1, float v1,
+			float x2, float y2, float z2, float u2, float v2,
+			float x3, float y3, float z3, float u3, float v3,
+			float r, float g, float b, float a,
+			int light
+	) {
+		buffer.vertex(matrix, x0, y0, z0).color(r, g, b, a).texture(u0, v0).light(light).next();
+		buffer.vertex(matrix, x1, y1, z1).color(r, g, b, a).texture(u1, v1).light(light).next();
+		buffer.vertex(matrix, x2, y2, z2).color(r, g, b, a).texture(u2, v2).light(light).next();
+		buffer.vertex(matrix, x3, y3, z3).color(r, g, b, a).texture(u3, v3).light(light).next();
+	}
+
+	private record DecalKey(RegistryKey<World> worldKey, BlockPos pos, Direction face) {
+	}
+
+	private record CandidateFace(BlockPos solidPos, Direction face, double sortScore) {
+	}
+
+	private static final class ScorchDecal {
+		final RegistryKey<World> worldKey;
+		final BlockPos solidPos;
+		final Direction face;
+		final Vec3d blastCenter;
+		final float innerRadius;
+		final float outerRadius;
+		final long startTime;
+		final int durationTicks;
+
+		ScorchDecal(
+				RegistryKey<World> worldKey,
+				BlockPos solidPos,
+				Direction face,
+				Vec3d blastCenter,
+				float innerRadius,
+				float outerRadius,
+				long startTime,
+				int durationTicks
+		) {
+			this.worldKey = worldKey;
+			this.solidPos = solidPos;
+			this.face = face;
+			this.blastCenter = blastCenter;
+			this.innerRadius = innerRadius;
+			this.outerRadius = outerRadius;
+			this.startTime = startTime;
+			this.durationTicks = durationTicks;
+		}
+	}
+}

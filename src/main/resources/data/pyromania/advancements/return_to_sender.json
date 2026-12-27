@@ -1,0 +1,26 @@
+{
+  "parent": "pyromania:root",
+  "display": {
+    "icon": {
+      "item": "minecraft:fire_charge"
+    },
+    "title": {
+      "translate": "advancement.pyromania.return_to_sender.title"
+    },
+    "description": {
+      "translate": "advancement.pyromania.return_to_sender.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "reflect": {
+      "trigger": "pyromania:event",
+      "conditions": {
+        "event": "airblast_reflect"
+      }
+    }
+  }
+}
