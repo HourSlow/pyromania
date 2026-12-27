@@ -2,10 +2,13 @@ package net.hour.pyromania;
 
 import net.fabricmc.api.ModInitializer;
 import net.hour.pyromania.block.FuelDrumBlock;
+import net.hour.pyromania.combat.BurnEscalationManager;
+import net.hour.pyromania.combat.ConvectionHeatManager;
 import net.hour.pyromania.combat.FlameStreamManager;
 import net.hour.pyromania.combat.OilManager;
 import net.hour.pyromania.combat.WildfireManager;
 import net.hour.pyromania.network.FlamethrowerNetworking;
+import net.hour.pyromania.network.WildfireSmokeNetworking;
 import net.hour.pyromania.registry.ModBlocks;
 import net.hour.pyromania.registry.ModCriteria;
 import net.hour.pyromania.registry.ModEffects;
@@ -33,6 +36,7 @@ public class Pyromania implements ModInitializer {
 		ModBlocks.register();
 		ModEffects.register();
 		ModItems.register();
+
 		ModEnchantments.register();
 		ModEntities.register();
 		ModParticles.register();
@@ -41,10 +45,14 @@ public class Pyromania implements ModInitializer {
 		ModLootTables.register();
 
 		FlamethrowerNetworking.registerServerReceivers();
+		WildfireSmokeNetworking.registerServerLifecycle();
 		FlameStreamManager.register();
 
 		OilManager.register();
+		BurnEscalationManager.register();
+		ConvectionHeatManager.register();
 		WildfireManager.register();
+
 		FuelDrumBlock.registerLifecycle();
 	}
 

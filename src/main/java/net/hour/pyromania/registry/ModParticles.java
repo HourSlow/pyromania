@@ -13,6 +13,12 @@ public final class ModParticles {
 			FabricParticleTypes.simple()
 	);
 
+	public static final DefaultParticleType WILDFIRE_SMOKE = Registry.register(
+			Registries.PARTICLE_TYPE,
+			Pyromania.id("wildfire_smoke"),
+			FabricParticleTypes.simple(true)
+	);
+
 	private ModParticles() {
 	}
 

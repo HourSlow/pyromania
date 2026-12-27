@@ -65,8 +65,14 @@ public class AccelerantFlaskEntity extends ThrownItemEntity {
 
 		serverWorld.spawnParticles(new ItemStackParticleEffect(ParticleTypes.ITEM, new ItemStack(ModItems.ACCELERANT_FLASK)),
 				impact.x, impact.y + 0.1, impact.z, 6, 0.25, 0.2, 0.25, 0.1);
-		serverWorld.spawnParticles(ModParticles.OIL_DROPLET,
-				impact.x, impact.y + 0.25, impact.z, 10, 0.65, 0.3, 0.65, 0.14);
+		for (int i = 0; i < 18; i++) {
+			double angle = (Math.PI * 2.0 * i) / 18.0 + (serverWorld.random.nextDouble() - 0.5) * 0.35;
+			double horiz = 0.16 + serverWorld.random.nextDouble() * 0.26;
+			double vert = 0.16 + serverWorld.random.nextDouble() * 0.22;
+			serverWorld.spawnParticles(ModParticles.OIL_DROPLET,
+					impact.x, impact.y + 0.22, impact.z,
+					0, Math.cos(angle) * horiz, vert, Math.sin(angle) * horiz, 1.0);
+		}
 		serverWorld.spawnParticles(ParticleTypes.SMOKE,
 				impact.x, impact.y + 0.25, impact.z, 4, 0.7, 0.25, 0.7, 0.03);
 

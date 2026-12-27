@@ -1,6 +1,7 @@
 package net.hour.pyromania.entity;
 
 import net.hour.pyromania.block.FuelDrumBlock;
+import net.hour.pyromania.combat.BurnEscalationManager;
 import net.hour.pyromania.combat.OilManager;
 import net.hour.pyromania.network.ScorchDecalNetworking;
 import net.hour.pyromania.registry.ModBlocks;
@@ -138,6 +139,9 @@ public class DragonsFuryFireballEntity extends ProjectileEntity implements Flyin
 		}
 		target.damage(source, damage);
 		target.setOnFireFor(IGNITE_SECONDS);
+		if (target instanceof LivingEntity living) {
+			BurnEscalationManager.addHeat(living, alreadyBurning ? 45.0f : 22.0f);
+		}
 		if (alreadyBurning && !target.isAlive()) {
 			ModCriteria.trigger(owner, ModCriteria.EVENT_FURY_BURNING_KILL);
 		}
@@ -200,6 +204,7 @@ public class DragonsFuryFireballEntity extends ProjectileEntity implements Flyin
 			living.timeUntilRegen = 0;
 			living.damage(source, splashDamage);
 			living.setOnFireFor(IGNITE_SECONDS);
+			BurnEscalationManager.addHeat(living, burning ? 30.0f : 15.0f);
 			if (burning && !living.isAlive()) {
 				ModCriteria.trigger(owner, ModCriteria.EVENT_FURY_BURNING_KILL);
 			}

@@ -347,6 +347,7 @@ public final class FlamethrowerAbilities {
 			target.timeUntilRegen = 0;
 			if (target.damage(fireSource, damage)) {
 				novaHits++;
+				BurnEscalationManager.addHeat(target, 35.0f);
 			}
 			target.setOnFireFor(8);
 

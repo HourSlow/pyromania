@@ -11,13 +11,20 @@ import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.IntProperty;
 import net.minecraft.state.property.Properties;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
@@ -221,6 +228,24 @@ public class OilLayerBlock extends Block {
 		if (world instanceof ServerWorld serverWorld && !newState.isOf(this)) {
 			OilManager.clearBlockOwner(serverWorld, pos);
 		}
+	}
+
+	@Override
+	public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
+		ItemStack stack = player.getStackInHand(hand);
+		if (stack.isOf(Items.FLINT_AND_STEEL)) {
+			if (world instanceof ServerWorld serverWorld) {
+				if (!player.getAbilities().creativeMode) {
+					stack.damage(1, player, p -> p.sendToolBreakStatus(hand));
+				}
+				world.playSound(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+						SoundEvents.ITEM_FLINTANDSTEEL_USE, SoundCategory.BLOCKS, 1.0f,
+						world.getRandom().nextFloat() * 0.4f + 0.8f);
+				OilManager.igniteOilBlocks(serverWorld, pos, player);
+			}
+			return ActionResult.success(world.isClient);
+		}
+		return super.onUse(state, world, pos, player, hand, hit);
 	}
 
 	@Override

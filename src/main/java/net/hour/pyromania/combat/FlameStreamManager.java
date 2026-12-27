@@ -402,6 +402,7 @@ public final class FlameStreamManager {
 		target.timeUntilRegen = 0;
 		boolean damaged = target.damage(source, damage);
 		if (damaged) {
+			BurnEscalationManager.addHeat(target, puff.gust ? 22.0f : 6.0f);
 			if (puff.gust) {
 				Vec3d push = new Vec3d(puff.vel.x, 0.0, puff.vel.z);
 				if (push.lengthSquared() > 1.0E-4) {

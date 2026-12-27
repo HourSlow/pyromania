@@ -11,6 +11,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.projectile.AbstractFireballEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -170,7 +171,9 @@ public class FuelDrumBlock extends Block {
 	@Override
 	public void onProjectileHit(World world, BlockState state, BlockHitResult hit, ProjectileEntity projectile) {
 		if (world instanceof ServerWorld serverWorld) {
-			boolean fire = projectile.isOnFire() || projectile instanceof DragonsFuryFireballEntity;
+			boolean fire = projectile.isOnFire()
+					|| projectile instanceof DragonsFuryFireballEntity
+					|| projectile instanceof AbstractFireballEntity;
 			rupture(serverWorld, hit.getBlockPos(), projectile.getOwner(), fire);
 		}
 	}

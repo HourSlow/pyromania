@@ -2,6 +2,9 @@ package net.hour.pyromania.client;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.hour.pyromania.block.OilLayerBlock;
+import net.hour.pyromania.registry.ModBlocks;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
 import net.minecraft.client.particle.ParticleTextureSheet;
@@ -11,6 +14,7 @@ import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.particle.DefaultParticleType;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
@@ -108,7 +112,12 @@ public class OilDropletParticle extends SpriteBillboardParticle {
 
 		Vec3d camPos = camera.getPos();
 		float cx = (float) (MathHelper.lerp(tickDelta, this.prevPosX, this.x) - camPos.getX());
-		float cy = (float) (MathHelper.lerp(tickDelta, this.prevPosY, this.y) - camPos.getY()) + 0.015f;
+		float lift = 0.015f;
+		BlockState atPos = this.world.getBlockState(BlockPos.ofFloored(this.x, this.y + 0.02, this.z));
+		if (atPos.isOf(ModBlocks.OIL_LAYER) && atPos.get(OilLayerBlock.DOWN)) {
+			lift = atPos.get(OilLayerBlock.AGE) >= 2 ? 0.075f : 0.138f;
+		}
+		float cy = (float) (MathHelper.lerp(tickDelta, this.prevPosY, this.y) - camPos.getY()) + lift;
 		float cz = (float) (MathHelper.lerp(tickDelta, this.prevPosZ, this.z) - camPos.getZ());
 
 		float size = this.getSize(tickDelta);

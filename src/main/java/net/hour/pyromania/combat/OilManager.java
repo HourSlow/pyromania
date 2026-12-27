@@ -2,6 +2,7 @@ package net.hour.pyromania.combat;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
 import net.hour.pyromania.block.FuelDrumBlock;
 import net.hour.pyromania.block.OilLayerBlock;
 import net.hour.pyromania.network.OilBurnNetworking;
@@ -11,9 +12,15 @@ import net.hour.pyromania.registry.ModCriteria;
 import net.hour.pyromania.registry.ModDamageTypes;
 import net.hour.pyromania.registry.ModEffects;
 import net.hour.pyromania.registry.ModParticles;
+import net.minecraft.block.AbstractCandleBlock;
 import net.minecraft.block.AbstractFireBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.CampfireBlock;
+import net.minecraft.block.CandleBlock;
+import net.minecraft.block.CandleCakeBlock;
+import net.minecraft.block.TntBlock;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
@@ -397,11 +404,8 @@ public final class OilManager {
 			}
 
 			clearBlockOwner(world, pos);
-			if (canPlaceAnyFire(world, pos)) {
-				world.setBlockState(pos, AbstractFireBlock.getState(world, pos), Block.NOTIFY_ALL);
-			} else {
-				world.removeBlock(pos, false);
-			}
+			world.removeBlock(pos, false);
+			igniteFlammableSurroundings(world, pos);
 
 			world.spawnParticles(ParticleTypes.FLAME,
 					pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
@@ -459,13 +463,50 @@ public final class OilManager {
 		}
 	}
 
-	private static boolean canPlaceAnyFire(ServerWorld world, BlockPos pos) {
+	private static void igniteFlammableSurroundings(ServerWorld world, BlockPos pos) {
+		boolean adjacentFlammable = false;
+
 		for (Direction dir : Direction.values()) {
-			if (AbstractFireBlock.canPlaceAt(world, pos, dir)) {
-				return true;
+			BlockPos neighborPos = pos.offset(dir);
+			BlockState neighborState = world.getBlockState(neighborPos);
+
+			if (CampfireBlock.canBeLit(neighborState)) {
+				world.setBlockState(neighborPos, neighborState.with(CampfireBlock.LIT, true), 11);
+				continue;
+			}
+			if (CandleBlock.canBeLit(neighborState) || CandleCakeBlock.canBeLit(neighborState)) {
+				world.setBlockState(neighborPos, neighborState.with(AbstractCandleBlock.LIT, true), 11);
+				continue;
+			}
+			if (neighborState.getBlock() instanceof TntBlock) {
+				TntBlock.primeTnt(world, neighborPos);
+				world.removeBlock(neighborPos, false);
+				continue;
+			}
+
+			if (isFlammableOrInfiniburn(neighborState)) {
+				adjacentFlammable = true;
+				BlockPos aboveFlammable = neighborPos.up();
+				if (world.getBlockState(aboveFlammable).isAir()
+						&& AbstractFireBlock.canPlaceAt(world, aboveFlammable, Direction.UP)) {
+					world.setBlockState(aboveFlammable, AbstractFireBlock.getState(world, aboveFlammable), Block.NOTIFY_ALL);
+				}
 			}
 		}
-		return false;
+
+		if (adjacentFlammable && world.getBlockState(pos).isAir()) {
+			BlockState fireState = AbstractFireBlock.getState(world, pos);
+			if (fireState.canPlaceAt(world, pos)) {
+				world.setBlockState(pos, fireState, Block.NOTIFY_ALL);
+			}
+		}
+	}
+
+	private static boolean isFlammableOrInfiniburn(BlockState state) {
+		if (state.isOf(Blocks.NETHERRACK) || state.isOf(Blocks.SOUL_SAND) || state.isOf(Blocks.SOUL_SOIL)) {
+			return true;
+		}
+		return FlammableBlockRegistry.getDefaultInstance().get(state.getBlock()).getBurnChance() > 0;
 	}
 
 	public static void detonateOiledEntity(ServerWorld world, LivingEntity entity, @Nullable Entity overrideAttacker) {
@@ -496,6 +537,7 @@ public final class OilManager {
 			entity.timeUntilRegen = 0;
 			entity.damage(fireSource, FLASH_DAMAGE);
 			entity.setOnFireFor(FLASH_AFTERBURN_SECONDS);
+			BurnEscalationManager.addHeat(entity, 85.0f);
 
 			Vec3d pos = new Vec3d(entity.getX(), entity.getBodyY(0.5), entity.getZ());
 			world.spawnParticles(ParticleTypes.EXPLOSION, pos.x, pos.y, pos.z, 1, 0.25, 0.25, 0.25, 0.0);
