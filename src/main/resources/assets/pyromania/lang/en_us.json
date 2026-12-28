@@ -65,5 +65,7 @@
   "subtitles.pyromania.flamethrower_airblast_successful": "Compressor blasts",
   "subtitles.pyromania.flamethrower_airblast_unsuccessful": "Compressor hisses",
   "subtitles.pyromania.flask_glass_explode": "Accelerant flask shatters",
-  "subtitles.pyromania.nova_explosion": "Supernova detonates"
+  "subtitles.pyromania.nova_explosion": "Supernova detonates",
+
+  "biome.pyromania.caldera": "The Caldera"
 }

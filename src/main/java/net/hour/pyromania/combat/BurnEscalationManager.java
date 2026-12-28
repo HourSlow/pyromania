@@ -6,6 +6,7 @@ import net.hour.pyromania.registry.ModDamageTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.AbstractSkeletonEntity;
 import net.minecraft.entity.mob.CreeperEntity;
 import net.minecraft.entity.mob.EndermiteEntity;
@@ -43,7 +44,7 @@ public final class BurnEscalationManager {
 	}
 
 	public static void addHeat(LivingEntity entity, float amount) {
-		if (entity.isFireImmune() || !entity.isAlive() || entity.isSpectator()) {
+		if (entity.isFireImmune() || entity.hasStatusEffect(StatusEffects.FIRE_RESISTANCE) || !entity.isAlive() || entity.isSpectator()) {
 			return;
 		}
 		if (entity instanceof PlayerEntity player && player.getAbilities().creativeMode) {
@@ -84,6 +85,10 @@ public final class BurnEscalationManager {
 
 		for (Entity entity : world.iterateEntities()) {
 			if (!(entity instanceof LivingEntity living) || !living.isAlive() || living.isSpectator() || living.isFireImmune()) {
+				continue;
+			}
+			if (living.hasStatusEffect(StatusEffects.FIRE_RESISTANCE)) {
+				STATES.remove(living.getUuid());
 				continue;
 			}
 			if (living instanceof PlayerEntity player && player.getAbilities().creativeMode) {

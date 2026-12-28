@@ -34,35 +34,45 @@ public final class WildfireSmokeNetworking {
 	}
 
 	public static void trySpawnSmokePlume(ServerWorld world, BlockPos pos) {
+		trySpawnSmokePlume(world, pos, CELL_COOLDOWN_TICKS, 1);
+	}
+
+	public static void trySpawnCalderaPlume(ServerWorld world, BlockPos pos) {
+		trySpawnSmokePlume(world, pos, 12L, 2);
+	}
+
+	private static void trySpawnSmokePlume(ServerWorld world, BlockPos pos, long cooldownTicks, int puffs) {
 		long time = world.getTime();
 		long cellKey = (((long) (pos.getX() >> 3)) << 32) ^ ((pos.getZ() >> 3) & 0xFFFFFFFFL);
 		Map<Long, Long> map = CELL_LAST_PLUME.computeIfAbsent(world.getRegistryKey(), k -> new HashMap<>());
 		long last = map.getOrDefault(cellKey, -1000L);
-		if (time - last < CELL_COOLDOWN_TICKS) {
+		if (time - last < cooldownTicks) {
 			return;
 		}
 		map.put(cellKey, time);
-		if (map.size() > 256) {
+		if (map.size() > 512) {
 			map.entrySet().removeIf(entry -> time - entry.getValue() > 200L);
 		}
 
-		double x = pos.getX() + 0.5 + (world.random.nextDouble() - 0.5) * 1.4;
-		double y = pos.getY() + 1.4;
-		double z = pos.getZ() + 0.5 + (world.random.nextDouble() - 0.5) * 1.4;
-		float vx = (float) ((world.random.nextDouble() - 0.5) * 0.03);
-		float vy = (float) (0.14 + world.random.nextDouble() * 0.05);
-		float vz = (float) ((world.random.nextDouble() - 0.5) * 0.03);
+		for (int i = 0; i < puffs; i++) {
+			double x = pos.getX() + 0.5 + (world.random.nextDouble() - 0.5) * 2.2;
+			double y = pos.getY() + 1.2 + i * 0.9;
+			double z = pos.getZ() + 0.5 + (world.random.nextDouble() - 0.5) * 2.2;
+			float vx = (float) ((world.random.nextDouble() - 0.5) * 0.035);
+			float vy = (float) (0.14 + world.random.nextDouble() * 0.06);
+			float vz = (float) ((world.random.nextDouble() - 0.5) * 0.035);
 
-		for (ServerPlayerEntity player : world.getPlayers()) {
-			if (player.squaredDistanceTo(x, y, z) <= MAX_RANGE_SQ) {
-				PacketByteBuf buf = PacketByteBufs.create();
-				buf.writeDouble(x);
-				buf.writeDouble(y);
-				buf.writeDouble(z);
-				buf.writeFloat(vx);
-				buf.writeFloat(vy);
-				buf.writeFloat(vz);
-				ServerPlayNetworking.send(player, WILDFIRE_SMOKE_ID, buf);
+			for (ServerPlayerEntity player : world.getPlayers()) {
+				if (player.squaredDistanceTo(x, y, z) <= MAX_RANGE_SQ) {
+					PacketByteBuf buf = PacketByteBufs.create();
+					buf.writeDouble(x);
+					buf.writeDouble(y);
+					buf.writeDouble(z);
+					buf.writeFloat(vx);
+					buf.writeFloat(vy);
+					buf.writeFloat(vz);
+					ServerPlayNetworking.send(player, WILDFIRE_SMOKE_ID, buf);
+				}
 			}
 		}
 	}

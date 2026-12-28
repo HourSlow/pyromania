@@ -103,9 +103,6 @@ public final class SupernovaRenderer {
 
 		MatrixStack matrices = context.matrixStack();
 		Vec3d cam = context.camera().getPos();
-
-		matrices.push();
-		matrices.translate(-cam.x, -cam.y, -cam.z);
 		Matrix4f matrix = matrices.peek().getPositionMatrix();
 
 		RenderSystem.enableBlend();
@@ -129,7 +126,6 @@ public final class SupernovaRenderer {
 		RenderSystem.depthMask(true);
 		RenderSystem.defaultBlendFunc();
 		RenderSystem.disableBlend();
-		matrices.pop();
 	}
 
 	private static void emitBlastGeometry(
@@ -143,9 +139,9 @@ public final class SupernovaRenderer {
 		float easeOut = 1.0f - inv * inv * inv;
 		float ringEase = 1.0f - inv * inv;
 
-		float cx = (float) blast.center.x;
-		float cy = (float) blast.center.y;
-		float cz = (float) blast.center.z;
+		float cx = (float) (blast.center.x - cam.x);
+		float cy = (float) (blast.center.y - cam.y);
+		float cz = (float) (blast.center.z - cam.z);
 
 		float ringRadius = MathHelper.lerp(easeOut, 0.75f, blast.radius * 1.14f);
 		float groundY = cy - 0.68f;
@@ -159,7 +155,7 @@ public final class SupernovaRenderer {
 		float domeRadius = MathHelper.lerp(easeOut, 0.65f, blast.radius * 1.05f);
 		float domeHeight = domeRadius * 0.76f;
 		float domeBaseY = cy - 0.72f;
-		emitBlastDome(buffer, matrix, cam, cx, domeBaseY, cz, domeRadius, domeHeight, progress, blast.seed);
+		emitBlastDome(buffer, matrix, cx, domeBaseY, cz, domeRadius, domeHeight, progress, blast.seed);
 	}
 
 	private static void emitHorizontalDisc(
@@ -186,7 +182,6 @@ public final class SupernovaRenderer {
 	private static void emitBlastDome(
 			BufferBuilder buffer,
 			Matrix4f matrix,
-			Vec3d cam,
 			float cx, float baseY, float cz,
 			float radius,
 			float height,
@@ -218,10 +213,10 @@ public final class SupernovaRenderer {
 				double cosLon1 = Math.cos(lon1);
 				double sinLon1 = Math.sin(lon1);
 
-				emitDomeVertex(buffer, matrix, cam, cx, baseY, cz, radius, height, cosLat0 * cosLon0, sinLat0, cosLat0 * sinLon0, u0, v0, progress, seed);
-				emitDomeVertex(buffer, matrix, cam, cx, baseY, cz, radius, height, cosLat0 * cosLon1, sinLat0, cosLat0 * sinLon1, u1, v0, progress, seed);
-				emitDomeVertex(buffer, matrix, cam, cx, baseY, cz, radius, height, cosLat1 * cosLon1, sinLat1, cosLat1 * sinLon1, u1, v1, progress, seed);
-				emitDomeVertex(buffer, matrix, cam, cx, baseY, cz, radius, height, cosLat1 * cosLon0, sinLat1, cosLat1 * sinLon0, u0, v1, progress, seed);
+				emitDomeVertex(buffer, matrix, cx, baseY, cz, radius, height, cosLat0 * cosLon0, sinLat0, cosLat0 * sinLon0, u0, v0, progress, seed);
+				emitDomeVertex(buffer, matrix, cx, baseY, cz, radius, height, cosLat0 * cosLon1, sinLat0, cosLat0 * sinLon1, u1, v0, progress, seed);
+				emitDomeVertex(buffer, matrix, cx, baseY, cz, radius, height, cosLat1 * cosLon1, sinLat1, cosLat1 * sinLon1, u1, v1, progress, seed);
+				emitDomeVertex(buffer, matrix, cx, baseY, cz, radius, height, cosLat1 * cosLon0, sinLat1, cosLat1 * sinLon0, u0, v1, progress, seed);
 			}
 		}
 	}
@@ -229,7 +224,6 @@ public final class SupernovaRenderer {
 	private static void emitDomeVertex(
 			BufferBuilder buffer,
 			Matrix4f matrix,
-			Vec3d cam,
 			float cx, float baseY, float cz,
 			float radius,
 			float height,
@@ -242,11 +236,8 @@ public final class SupernovaRenderer {
 		float vy = baseY + (float) (ny * height);
 		float vz = cz + (float) (nz * radius);
 
-		double dx = cam.x - vx;
-		double dy = cam.y - vy;
-		double dz = cam.z - vz;
-		double invLen = 1.0 / Math.max(1.0E-4, Math.sqrt(dx * dx + dy * dy + dz * dz));
-		double ndotv = Math.abs(nx * dx * invLen + ny * dy * invLen + nz * dz * invLen);
+		double invLen = 1.0 / Math.max(1.0E-4, Math.sqrt(vx * vx + vy * vy + vz * vz));
+		double ndotv = Math.abs((-vx) * nx * invLen + (-vy) * ny * invLen + (-vz) * nz * invLen);
 		float rim = MathHelper.clamp((float) Math.pow(1.0 - ndotv, 1.5), 0.14f, 1.0f);
 
 		buffer.vertex(matrix, vx, vy, vz).color(progress, 0.5f, rim, seed).texture(u, v).next();

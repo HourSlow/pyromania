@@ -319,11 +319,12 @@ public final class FlameStreamManager {
 		} else {
 			right = right.normalize();
 		}
+		Vec3d up = right.crossProduct(look).normalize();
 		double handSign = player.getMainArm() == Arm.RIGHT ? 1.0 : -1.0;
 		Vec3d rawMuzzle = eyePos
-				.add(look.multiply(0.85))
-				.add(right.multiply(0.28 * handSign))
-				.add(0.0, -0.18, 0.0);
+				.add(look.multiply(1.35))
+				.add(right.multiply(0.09 * handSign))
+				.add(up.multiply(-0.28));
 
 		BlockHitResult hit = world.raycast(new RaycastContext(
 				eyePos,

@@ -92,7 +92,7 @@ public class FlamethrowerItem extends Item {
 					world.playSound(null, user.getX(), user.getY(), user.getZ(),
 							SoundEvents.ITEM_ARMOR_EQUIP_IRON, SoundCategory.PLAYERS, 0.6f, 1.4f);
 				}
-				return TypedActionResult.success(stack, world.isClient);
+				return TypedActionResult.consume(stack);
 			}
 		}
 
@@ -123,7 +123,17 @@ public class FlamethrowerItem extends Item {
 			return fired ? TypedActionResult.consume(stack) : TypedActionResult.fail(stack);
 		}
 
-		return TypedActionResult.success(stack, true);
+		int fuelCost = hasDegreaser ? FlamethrowerAbilities.DEGREASER_FUEL_COST
+				: (hasBackburner ? FlamethrowerAbilities.BACKBURNER_FUEL_COST
+				: (hasDragonsFury ? FlamethrowerAbilities.DRAGONS_FURY_FUEL_COST
+				: FlamethrowerAbilities.PHLOGISTINATOR_FUEL_COST));
+		boolean blockedWater = (hasDragonsFury || hasPhlog) && user.isSubmergedInWater();
+		if (!blockedWater && hasFuel(user, stack, fuelCost)) {
+			float strength = hasPhlog ? 1.2f : (hasDragonsFury ? 1.0f : (hasBackburner ? 0.95f : 0.85f));
+			FlamethrowerAnimationState.triggerRecoil(strength);
+		}
+
+		return TypedActionResult.consume(stack);
 	}
 
 	@Override

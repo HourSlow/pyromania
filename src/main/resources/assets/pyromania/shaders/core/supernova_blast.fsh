@@ -1,7 +1,6 @@
 #version 150
 
 uniform vec4 ColorModulator;
-uniform float GameTime;
 uniform float FogStart;
 uniform float FogEnd;
 uniform vec4 FogColor;

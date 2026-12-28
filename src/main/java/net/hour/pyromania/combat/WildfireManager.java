@@ -2,10 +2,15 @@ package net.hour.pyromania.combat;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.hour.pyromania.block.OilLayerBlock;
+import net.hour.pyromania.network.WildfireSmokeNetworking;
+import net.hour.pyromania.world.ModBiomes;
 import net.minecraft.block.AbstractFireBlock;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.boss.WitherEntity;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.mob.RavagerEntity;
@@ -20,6 +25,7 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Heightmap;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -40,6 +46,9 @@ public final class WildfireManager {
 		}
 		if (time % 8 == 0) {
 			tickFirePanic(world);
+		}
+		if (time % 4 == 0) {
+			tickCalderaSmoke(world, time);
 		}
 		if (time % 5 != 0) {
 			return;
@@ -99,6 +108,7 @@ public final class WildfireManager {
 			if (!(entity instanceof PathAwareEntity mob)
 					|| !mob.isAlive()
 					|| mob.isFireImmune()
+					|| mob.hasStatusEffect(StatusEffects.FIRE_RESISTANCE)
 					|| mob instanceof WitherEntity
 					|| mob instanceof WardenEntity
 					|| mob instanceof RavagerEntity) {
@@ -184,6 +194,55 @@ public final class WildfireManager {
 			return new Vec3d(sx / count, sy / count, sz / count);
 		}
 		return null;
+	}
+
+	private static void tickCalderaSmoke(ServerWorld world, long time) {
+		long step = time / 4L;
+		for (ServerPlayerEntity player : world.getPlayers()) {
+			if (player.isSpectator()) {
+				continue;
+			}
+			int playerChunkX = player.getBlockX() >> 4;
+			int playerChunkZ = player.getBlockZ() >> 4;
+			int chunkRadius = 7;
+
+			for (int dcx = -chunkRadius; dcx <= chunkRadius; dcx++) {
+				for (int dcz = -chunkRadius; dcz <= chunkRadius; dcz++) {
+					if (dcx * dcx + dcz * dcz > chunkRadius * chunkRadius) {
+						continue;
+					}
+					int cx = playerChunkX + dcx;
+					int cz = playerChunkZ + dcz;
+					int chunkHash = (cx * 341873128) ^ (cz * 132897987);
+					if (((chunkHash & 7) != (step & 7))) {
+						continue;
+					}
+					if (!world.isChunkLoaded(cx, cz)) {
+						continue;
+					}
+
+					int vx = (cx << 4) + ((chunkHash >>> 4) & 15);
+					int vz = (cz << 4) + ((chunkHash >>> 8) & 15);
+					int vy = world.getTopY(Heightmap.Type.WORLD_SURFACE, vx, vz);
+					if (vy <= world.getBottomY() + 1) {
+						continue;
+					}
+					BlockPos ventPos = new BlockPos(vx, vy, vz);
+					if (!world.getBiome(ventPos).matchesKey(ModBiomes.CALDERA)) {
+						continue;
+					}
+
+					BlockState at = world.getBlockState(ventPos);
+					BlockState below = world.getBlockState(ventPos.down());
+					boolean hotSpot = at.getBlock() instanceof AbstractFireBlock
+							|| below.isOf(Blocks.LAVA)
+							|| below.isOf(Blocks.MAGMA_BLOCK);
+					if (hotSpot || ((chunkHash >>> 12) & 3) != 0) {
+						WildfireSmokeNetworking.trySpawnCalderaPlume(world, ventPos);
+					}
+				}
+			}
+		}
 	}
 
 	private static void tickThermalUpdrafts(ServerWorld world, long time) {

@@ -343,9 +343,6 @@ public final class ScorchDecalRenderer {
 		MinecraftClient client = MinecraftClient.getInstance();
 		MatrixStack matrices = context.matrixStack();
 		Vec3d cam = context.camera().getPos();
-
-		matrices.push();
-		matrices.translate(-cam.x, -cam.y, -cam.z);
 		Matrix4f matrix = matrices.peek().getPositionMatrix();
 
 		client.gameRenderer.getLightmapTextureManager().enable();
@@ -366,7 +363,7 @@ public final class ScorchDecalRenderer {
 				}
 				float age = (float) MathHelper.clamp((now - decal.startTime) / (double) decal.durationTicks, 0.0, 1.0);
 				int light = WorldRenderer.getLightmapCoordinates(world, decal.solidPos.offset(decal.face));
-				emitDecalQuad(buffer, matrix, decal, age, light, now, 0.008f);
+				emitDecalQuad(buffer, matrix, cam, decal, age, light, now, 0.008f);
 			}
 		}
 
@@ -380,7 +377,7 @@ public final class ScorchDecalRenderer {
 				float eps = 0.0095f + (i % 6) * 0.0003f;
 				for (ScorchDecal decal : event.faces) {
 					int light = WorldRenderer.getLightmapCoordinates(world, decal.solidPos.offset(decal.face));
-					emitDecalQuad(buffer, matrix, decal, age, light, now, eps);
+					emitDecalQuad(buffer, matrix, cam, decal, age, light, now, eps);
 				}
 			}
 		}
@@ -395,7 +392,7 @@ public final class ScorchDecalRenderer {
 				float eps = 0.011f + (i % 8) * 0.0005f;
 				for (ScorchDecal decal : event.faces) {
 					int light = WorldRenderer.getLightmapCoordinates(world, decal.solidPos.offset(decal.face));
-					emitDecalQuad(buffer, matrix, decal, age, light, now, eps);
+					emitDecalQuad(buffer, matrix, cam, decal, age, light, now, eps);
 				}
 			}
 		}
@@ -406,29 +403,43 @@ public final class ScorchDecalRenderer {
 		RenderSystem.depthMask(true);
 		RenderSystem.disableBlend();
 		client.gameRenderer.getLightmapTextureManager().disable();
-		matrices.pop();
 	}
 
 	private static void emitDecalQuad(
 			BufferBuilder buffer,
 			Matrix4f matrix,
+			Vec3d cam,
 			ScorchDecal decal,
 			float age,
 			int light,
 			double now,
 			float eps
 	) {
-		float x0 = decal.solidPos.getX();
-		float y0 = decal.solidPos.getY();
-		float z0 = decal.solidPos.getZ();
+		double wx0 = decal.solidPos.getX();
+		double wy0 = decal.solidPos.getY();
+		double wz0 = decal.solidPos.getZ();
+		double wx1 = wx0 + 1.0;
+		double wy1 = wy0 + 1.0;
+		double wz1 = wz0 + 1.0;
+
+		float x0 = (float) (wx0 - cam.x);
+		float y0 = (float) (wy0 - cam.y);
+		float z0 = (float) (wz0 - cam.z);
 		float x1 = x0 + 1.0f;
 		float y1 = y0 + 1.0f;
 		float z1 = z0 + 1.0f;
 
 		boolean connected = decal.outerRadius <= 0.01f;
-		float cx = connected ? (float) (decal.solidPos.getX() - (decal.solidPos.getX() & 255)) : (float) decal.blastCenter.x;
-		float cy = connected ? (float) (decal.solidPos.getY() - (decal.solidPos.getY() & 255)) : (float) decal.blastCenter.y;
-		float cz = connected ? (float) (decal.solidPos.getZ() - (decal.solidPos.getZ() & 255)) : (float) decal.blastCenter.z;
+		double cx = connected ? (double) (decal.solidPos.getX() - (decal.solidPos.getX() & 255)) : decal.blastCenter.x;
+		double cy = connected ? (double) (decal.solidPos.getY() - (decal.solidPos.getY() & 255)) : decal.blastCenter.y;
+		double cz = connected ? (double) (decal.solidPos.getZ() - (decal.solidPos.getZ() & 255)) : decal.blastCenter.z;
+
+		float u0x = (float) (wx0 - cx);
+		float u1x = (float) (wx1 - cx);
+		float v0y = (float) (wy0 - cy);
+		float v1y = (float) (wy1 - cy);
+		float u0z = (float) (wz0 - cz);
+		float u1z = (float) (wz1 - cz);
 
 		float innerNorm = MathHelper.clamp(decal.innerRadius / 8.0f, 0.0f, 1.0f);
 		float outerNorm = MathHelper.clamp(decal.outerRadius / 8.0f, 0.0f, 1.0f);
@@ -437,62 +448,62 @@ public final class ScorchDecalRenderer {
 		switch (decal.face) {
 			case UP -> {
 				float y = y1 + eps;
-				float a = connected ? alphaData : MathHelper.clamp(Math.abs(y - cy) / 8.0f, 0.0f, 1.0f);
+				float a = connected ? alphaData : MathHelper.clamp((float) (Math.abs(wy1 + eps - cy) / 8.0), 0.0f, 1.0f);
 				putQuad(buffer, matrix,
-						x0, y, z0, x0 - cx, z0 - cz,
-						x0, y, z1, x0 - cx, z1 - cz,
-						x1, y, z1, x1 - cx, z1 - cz,
-						x1, y, z0, x1 - cx, z0 - cz,
+						x0, y, z0, u0x, u0z,
+						x0, y, z1, u0x, u1z,
+						x1, y, z1, u1x, u1z,
+						x1, y, z0, u1x, u0z,
 						age, innerNorm, outerNorm, a, light);
 			}
 			case DOWN -> {
 				float y = y0 - eps;
-				float a = connected ? alphaData : MathHelper.clamp(Math.abs(y - cy) / 8.0f, 0.0f, 1.0f);
+				float a = connected ? alphaData : MathHelper.clamp((float) (Math.abs(wy0 - eps - cy) / 8.0), 0.0f, 1.0f);
 				putQuad(buffer, matrix,
-						x0, y, z1, x0 - cx, z1 - cz,
-						x0, y, z0, x0 - cx, z0 - cz,
-						x1, y, z0, x1 - cx, z0 - cz,
-						x1, y, z1, x1 - cx, z1 - cz,
+						x0, y, z1, u0x, u1z,
+						x0, y, z0, u0x, u0z,
+						x1, y, z0, u1x, u0z,
+						x1, y, z1, u1x, u1z,
 						age, innerNorm, outerNorm, a, light);
 			}
 			case NORTH -> {
 				float z = z0 - eps;
-				float a = connected ? alphaData : MathHelper.clamp(Math.abs(z - cz) / 8.0f, 0.0f, 1.0f);
+				float a = connected ? alphaData : MathHelper.clamp((float) (Math.abs(wz0 - eps - cz) / 8.0), 0.0f, 1.0f);
 				putQuad(buffer, matrix,
-						x1, y0, z, x1 - cx, y0 - cy,
-						x0, y0, z, x0 - cx, y0 - cy,
-						x0, y1, z, x0 - cx, y1 - cy,
-						x1, y1, z, x1 - cx, y1 - cy,
+						x1, y0, z, u1x, v0y,
+						x0, y0, z, u0x, v0y,
+						x0, y1, z, u0x, v1y,
+						x1, y1, z, u1x, v1y,
 						age, innerNorm, outerNorm, a, light);
 			}
 			case SOUTH -> {
 				float z = z1 + eps;
-				float a = connected ? alphaData : MathHelper.clamp(Math.abs(z - cz) / 8.0f, 0.0f, 1.0f);
+				float a = connected ? alphaData : MathHelper.clamp((float) (Math.abs(wz1 + eps - cz) / 8.0), 0.0f, 1.0f);
 				putQuad(buffer, matrix,
-						x0, y0, z, x0 - cx, y0 - cy,
-						x1, y0, z, x1 - cx, y0 - cy,
-						x1, y1, z, x1 - cx, y1 - cy,
-						x0, y1, z, x0 - cx, y1 - cy,
+						x0, y0, z, u0x, v0y,
+						x1, y0, z, u1x, v0y,
+						x1, y1, z, u1x, v1y,
+						x0, y1, z, u0x, v1y,
 						age, innerNorm, outerNorm, a, light);
 			}
 			case WEST -> {
 				float x = x0 - eps;
-				float a = connected ? alphaData : MathHelper.clamp(Math.abs(x - cx) / 8.0f, 0.0f, 1.0f);
+				float a = connected ? alphaData : MathHelper.clamp((float) (Math.abs(wx0 - eps - cx) / 8.0), 0.0f, 1.0f);
 				putQuad(buffer, matrix,
-						x, y0, z0, z0 - cz, y0 - cy,
-						x, y0, z1, z1 - cz, y0 - cy,
-						x, y1, z1, z1 - cz, y1 - cy,
-						x, y1, z0, z0 - cz, y1 - cy,
+						x, y0, z0, u0z, v0y,
+						x, y0, z1, u1z, v0y,
+						x, y1, z1, u1z, v1y,
+						x, y1, z0, u0z, v1y,
 						age, innerNorm, outerNorm, a, light);
 			}
 			case EAST -> {
 				float x = x1 + eps;
-				float a = connected ? alphaData : MathHelper.clamp(Math.abs(x - cx) / 8.0f, 0.0f, 1.0f);
+				float a = connected ? alphaData : MathHelper.clamp((float) (Math.abs(wx1 + eps - cx) / 8.0), 0.0f, 1.0f);
 				putQuad(buffer, matrix,
-						x, y0, z1, z1 - cz, y0 - cy,
-						x, y0, z0, z0 - cz, y0 - cy,
-						x, y1, z0, z0 - cz, y1 - cy,
-						x, y1, z1, z1 - cz, y1 - cy,
+						x, y0, z1, u1z, v0y,
+						x, y0, z0, u0z, v0y,
+						x, y1, z0, u0z, v1y,
+						x, y1, z1, u1z, v1y,
 						age, innerNorm, outerNorm, a, light);
 			}
 		}

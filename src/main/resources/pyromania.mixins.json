@@ -6,13 +6,18 @@
 		"EnchantmentHelperMixin",
 		"FireBlockMixin",
 		"FireChargeItemMixin",
-		"PlayerEntityMixin"
+		"PlayerEntityMixin",
+		"SurfaceBuilderMixin",
+		"VanillaBiomeParametersMixin"
 	],
 	"client": [
 		"AbstractFireBlockMixin",
 		"BackgroundRendererMixin",
+		"HeldItemRendererMixin",
 		"InGameOverlayRendererMixin",
-		"MinecraftClientMixin"
+		"ItemRendererMixin",
+		"MinecraftClientMixin",
+		"PlayerEntityRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

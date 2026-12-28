@@ -109,9 +109,6 @@ public final class OilBurnRenderer {
 		MinecraftClient client = MinecraftClient.getInstance();
 		MatrixStack matrices = context.matrixStack();
 		Vec3d cam = context.camera().getPos();
-
-		matrices.push();
-		matrices.translate(-cam.x, -cam.y, -cam.z);
 		Matrix4f matrix = matrices.peek().getPositionMatrix();
 
 		client.gameRenderer.getLightmapTextureManager().enable();
@@ -130,7 +127,7 @@ public final class OilBurnRenderer {
 			float progress = (float) MathHelper.clamp((now - cell.startTime) / (double) cell.durationTicks, 0.0, 1.0);
 			float seed = ((cell.pos.hashCode() & 0xFF) / 255.0f);
 			int light = WorldRenderer.getLightmapCoordinates(world, cell.pos);
-			emitCellFaces(buffer, matrix, cell, progress, seed, light);
+			emitCellFaces(buffer, matrix, cam, cell, progress, seed, light);
 		}
 
 		BufferRenderer.drawWithGlobalProgram(buffer.end());
@@ -139,20 +136,20 @@ public final class OilBurnRenderer {
 		RenderSystem.depthMask(true);
 		RenderSystem.disableBlend();
 		client.gameRenderer.getLightmapTextureManager().disable();
-		matrices.pop();
 	}
 
 	private static void emitCellFaces(
 			BufferBuilder buffer,
 			Matrix4f matrix,
+			Vec3d cam,
 			BurningOilCell cell,
 			float progress,
 			float seed,
 			int light
 	) {
-		float x0 = cell.pos.getX();
-		float y0 = cell.pos.getY();
-		float z0 = cell.pos.getZ();
+		float x0 = (float) (cell.pos.getX() - cam.x);
+		float y0 = (float) (cell.pos.getY() - cam.y);
+		float z0 = (float) (cell.pos.getZ() - cam.z);
 		float x1 = x0 + 1.0f;
 		float y1 = y0 + 1.0f;
 		float z1 = z0 + 1.0f;
